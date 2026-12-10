@@ -11,6 +11,7 @@ import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../authentication/domain/user_account.dart';
 import '../../authentication/presentation/account_controller.dart';
+import '../../sync/domain/sync_worker.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -21,6 +22,7 @@ class SettingsPage extends ConsumerWidget {
         ref.watch(themeModeProvider).asData?.value ?? ThemeMode.system;
     final account = ref.watch(accountControllerProvider);
     final syncStatus = ref.watch(syncStatusProvider);
+    final config = ref.watch(appConfigProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ResponsiveContent(
@@ -30,9 +32,8 @@ class SettingsPage extends ConsumerWidget {
             Text('Account', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Guest mode always works offline. Linking an email upgrades this '
-              'device account in place so your decks keep the same IDs for a '
-              'future sync.',
+              'Guest mode always works offline. Linking an account upgrades this '
+              'device row in place so your decks keep the same IDs for sync.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -55,13 +56,36 @@ class SettingsPage extends ConsumerWidget {
             syncStatus.when(
               loading: () => const Text('Counting pending changes…'),
               error: (error, _) => Text(failureFor(error).message),
-              data: (status) => Text(
-                status.cloudSyncAvailable
-                    ? '${status.pendingCount} changes waiting to sync.'
-                    : status.pendingCount == 0
-                    ? 'No local changes queued. Cloud sync is not connected yet.'
-                    : '${status.pendingCount} local changes queued. Cloud sync '
-                        'is not connected yet — they stay on this device.',
+              data: (status) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    !status.cloudSyncAvailable
+                        ? status.pendingCount == 0
+                            ? 'No local changes queued. Cloud sync is disabled for this build.'
+                            : '${status.pendingCount} local changes queued. Cloud sync is disabled for this build.'
+                        : status.pendingCount == 0
+                        ? 'No local changes waiting. Cloud sync transport is ready when you are signed in.'
+                        : '${status.pendingCount} changes waiting to sync.',
+                  ),
+                  if (status.cloudSyncAvailable) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton(
+                      onPressed: account.asData?.value.isGuest == false
+                          ? () => _syncNow(context, ref)
+                          : null,
+                      child: const Text('Sync now'),
+                    ),
+                    if (account.asData?.value.isGuest != false)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Text(
+                          'Link an account to push queued changes to ${config.apiBaseUrl.host}.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -114,6 +138,24 @@ class SettingsPage extends ConsumerWidget {
           .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     }
   }
+
+  Future<void> _syncNow(BuildContext context, WidgetRef ref) async {
+    final result = await ref.read(accountControllerProvider.notifier).syncNow();
+    ref.invalidate(syncStatusProvider);
+    if (!context.mounted) {
+      return;
+    }
+    final message = switch (result.outcome) {
+      SyncRunOutcome.skippedNoSession =>
+        'Link an account before syncing to the cloud.',
+      SyncRunOutcome.skippedDisabled => 'Cloud sync is disabled for this build.',
+      SyncRunOutcome.idle => 'Nothing pending to sync.',
+      SyncRunOutcome.pushed => result.errorMessage != null
+          ? result.errorMessage!
+          : 'Synced ${result.pushedCount} change(s).',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 }
 
 class _AccountSection extends ConsumerStatefulWidget {
@@ -160,6 +202,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
   @override
   Widget build(BuildContext context) {
     final account = widget.account;
+    final social = ref.watch(socialIdentityGatewayProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -174,7 +217,8 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
           subtitle: Text(
             account.isGuest
                 ? 'Guest on this device'
-                : account.email ?? 'Signed in with email',
+                : account.email ??
+                      'Signed in with ${account.authProvider.name}',
           ),
         ),
         if (account.isGuest) ...[
@@ -203,12 +247,32 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
             onPressed: _submitting ? null : _link,
             child: Text(_submitting ? 'Linking…' : 'Link email on this device'),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Google and Apple sign-in will appear when the Flashhh account '
-            'service is available. They are not shown as dead buttons.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          if (social.googleAvailable) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: _submitting ? null : _google,
+              child: Text(
+                _submitting ? 'Signing in…' : 'Continue with Google',
+              ),
+            ),
+          ],
+          if (social.appleAvailable) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: _submitting ? null : _apple,
+              child: Text(
+                _submitting ? 'Signing in…' : 'Continue with Apple',
+              ),
+            ),
+          ],
+          if (!social.googleAvailable && !social.appleAvailable) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Google and Apple sign-in appear when this build is configured '
+              'with provider client IDs. They are not shown as dead buttons.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ] else ...[
           OutlinedButton(
             onPressed: _submitting ? null : _signOut,
@@ -233,20 +297,54 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
       if (!mounted) {
         return;
       }
-      final next = ref.read(accountControllerProvider);
-      if (next.hasError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureFor(next.error!).message)),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Email linked on this device.')),
-        );
-      }
+      _showAccountResult('Email linked on this device.');
     } finally {
       if (mounted) {
         setState(() => _submitting = false);
       }
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() => _submitting = true);
+    try {
+      await ref.read(accountControllerProvider.notifier).signInWithGoogle();
+      if (!mounted) {
+        return;
+      }
+      _showAccountResult('Signed in with Google on this device.');
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  Future<void> _apple() async {
+    setState(() => _submitting = true);
+    try {
+      await ref.read(accountControllerProvider.notifier).signInWithApple();
+      if (!mounted) {
+        return;
+      }
+      _showAccountResult('Signed in with Apple on this device.');
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  void _showAccountResult(String success) {
+    final next = ref.read(accountControllerProvider);
+    if (next.hasError) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureFor(next.error!).message)),
+      );
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(success)));
     }
   }
 
@@ -257,16 +355,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
       if (!mounted) {
         return;
       }
-      final next = ref.read(accountControllerProvider);
-      if (next.hasError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureFor(next.error!).message)),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Back to guest mode on this device.')),
-        );
-      }
+      _showAccountResult('Back to guest mode on this device.');
     } finally {
       if (mounted) {
         setState(() => _submitting = false);

@@ -8,6 +8,11 @@ enum AppEnvironment { development, staging, production }
 /// `--dart-define=MAX_UPLOAD_BYTES=20971520`
 /// `--dart-define=MAX_GENERATED_CARDS=40`
 /// `--dart-define=CRASH_INGEST_URL=https://api.example.com/v1/diagnostics/crash`
+/// `--dart-define=PRIVACY_POLICY_URL=https://example.com/privacy`
+/// `--dart-define=GOOGLE_SIGN_IN_CLIENT_ID=...`
+/// `--dart-define=GOOGLE_SIGN_IN_SERVER_CLIENT_ID=...`
+/// `--dart-define=APPLE_SIGN_IN_ENABLED=true`
+/// `--dart-define=CLOUD_SYNC_ENABLED=true`
 final class AppConfig {
   const AppConfig({
     required this.environment,
@@ -15,6 +20,11 @@ final class AppConfig {
     required this.maxUploadBytes,
     required this.maxGeneratedCards,
     this.crashIngestUrl,
+    this.privacyPolicyUrl,
+    this.googleSignInClientId = '',
+    this.googleSignInServerClientId = '',
+    this.appleSignInEnabled = false,
+    this.cloudSyncEnabled = true,
   });
 
   final AppEnvironment environment;
@@ -25,7 +35,24 @@ final class AppConfig {
   /// Optional HTTPS (or local HTTP in development) crash ingest endpoint.
   final Uri? crashIngestUrl;
 
+  /// Hosted privacy policy. Falls back to [AppInfo] when null.
+  final Uri? privacyPolicyUrl;
+
+  /// OAuth web/iOS client id. Empty means Google sign-in UI stays hidden.
+  final String googleSignInClientId;
+
+  /// Optional server client id for ID token audience checks later.
+  final String googleSignInServerClientId;
+
+  /// When true, Apple sign-in may be offered on platforms that support it.
+  final bool appleSignInEnabled;
+
+  /// When true, the HTTP sync transport is considered wired.
+  final bool cloudSyncEnabled;
+
   bool get isProduction => environment == AppEnvironment.production;
+
+  bool get googleSignInConfigured => googleSignInClientId.trim().isNotEmpty;
 
   factory AppConfig.fromEnvironment() {
     return AppConfig.parse(
@@ -46,6 +73,21 @@ final class AppConfig {
         defaultValue: 40,
       ),
       crashIngestUrl: const String.fromEnvironment('CRASH_INGEST_URL'),
+      privacyPolicyUrl: const String.fromEnvironment('PRIVACY_POLICY_URL'),
+      googleSignInClientId: const String.fromEnvironment(
+        'GOOGLE_SIGN_IN_CLIENT_ID',
+      ),
+      googleSignInServerClientId: const String.fromEnvironment(
+        'GOOGLE_SIGN_IN_SERVER_CLIENT_ID',
+      ),
+      appleSignInEnabled: const bool.fromEnvironment(
+        'APPLE_SIGN_IN_ENABLED',
+        defaultValue: false,
+      ),
+      cloudSyncEnabled: const bool.fromEnvironment(
+        'CLOUD_SYNC_ENABLED',
+        defaultValue: true,
+      ),
     );
   }
 
@@ -55,6 +97,11 @@ final class AppConfig {
     required int maxUploadBytes,
     required int maxGeneratedCards,
     String crashIngestUrl = '',
+    String privacyPolicyUrl = '',
+    String googleSignInClientId = '',
+    String googleSignInServerClientId = '',
+    bool appleSignInEnabled = false,
+    bool cloudSyncEnabled = true,
   }) {
     final environment = _environment(environmentName);
     final uri = _apiBaseUrl(apiBaseUrl, environment);
@@ -69,7 +116,20 @@ final class AppConfig {
       apiBaseUrl: uri,
       maxUploadBytes: maxUploadBytes,
       maxGeneratedCards: maxGeneratedCards,
-      crashIngestUrl: _optionalUrl(crashIngestUrl, environment, 'CRASH_INGEST_URL'),
+      crashIngestUrl: _optionalUrl(
+        crashIngestUrl,
+        environment,
+        'CRASH_INGEST_URL',
+      ),
+      privacyPolicyUrl: _optionalUrl(
+        privacyPolicyUrl,
+        environment,
+        'PRIVACY_POLICY_URL',
+      ),
+      googleSignInClientId: googleSignInClientId.trim(),
+      googleSignInServerClientId: googleSignInServerClientId.trim(),
+      appleSignInEnabled: appleSignInEnabled,
+      cloudSyncEnabled: cloudSyncEnabled,
     );
   }
 

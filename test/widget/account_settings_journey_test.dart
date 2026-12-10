@@ -50,8 +50,10 @@ void main() {
     await pumpUntilFound(tester, find.text('Guest on this device'));
     await pumpUntilFound(
       tester,
-      find.textContaining('Cloud sync is not connected yet'),
+      find.textContaining('Cloud sync transport is ready'),
     );
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Continue with Apple'), findsNothing);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Email'),

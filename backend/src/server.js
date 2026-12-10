@@ -3,8 +3,10 @@ import multer from 'multer';
 import { PDFParse } from 'pdf-parse';
 import { generateFlashcards, sectionsFromText } from './heuristic.js';
 import { generateWithOpenAi } from './openai.js';
+import { createSyncStore, readBearerUser } from './sync_store.js';
 
 const app = express();
+const syncStore = createSyncStore();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -165,8 +167,49 @@ app.post('/v1/diagnostics/crash', (req, res) => {
   return res.status(204).end();
 });
 
+app.post('/v1/sync/push', (req, res) => {
+  const auth = readBearerUser(req);
+  if (!auth) {
+    return res.status(401).json({
+      error: {
+        code: 'unauthorized',
+        message: 'Sign in before syncing changes.',
+      },
+    });
+  }
+  const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
+  if (entries.length === 0) {
+    return res.status(400).json({
+      error: {
+        code: 'empty_entries',
+        message: 'Provide at least one outbox entry to push.',
+      },
+    });
+  }
+  const result = syncStore.push(auth.userId, entries.slice(0, 200));
+  return res.json(result);
+});
+
+app.get('/v1/sync/pull', (req, res) => {
+  const auth = readBearerUser(req);
+  if (!auth) {
+    return res.status(401).json({
+      error: {
+        code: 'unauthorized',
+        message: 'Sign in before pulling changes.',
+      },
+    });
+  }
+  const since = typeof req.query.since === 'string' ? req.query.since : undefined;
+  return res.json(syncStore.pull(auth.userId, since));
+});
+
 export function createApp() {
   return app;
+}
+
+export function resetSyncStoreForTests() {
+  syncStore.clear();
 }
 
 const port = Number(process.env.PORT || 8080);

@@ -24,11 +24,13 @@ import '../features/ai_generation/domain/document_picker.dart';
 import '../features/ai_generation/domain/generation_pipeline.dart';
 import '../features/ai_generation/domain/heuristic_flashcard_generator.dart';
 import '../features/ai_generation/domain/pending_document_bytes.dart';
+import '../features/authentication/data/configured_social_identity_gateway.dart';
 import '../features/authentication/data/drift_account_repository.dart';
 import '../features/authentication/data/local_auth_service.dart';
 import '../features/authentication/data/secure_auth_session_store.dart';
 import '../features/authentication/domain/account_repository.dart';
 import '../features/authentication/domain/auth_service.dart';
+import '../features/authentication/domain/social_identity.dart';
 import '../features/authentication/domain/user_account.dart';
 import '../features/decks/data/drift_deck_repository.dart';
 import '../features/decks/domain/deck_repository.dart';
@@ -42,7 +44,10 @@ import '../features/quiz/data/drift_quiz_repository.dart';
 import '../features/quiz/domain/pending_quiz_session.dart';
 import '../features/quiz/domain/quiz_repository.dart';
 import '../features/sync/data/drift_sync_outbox_repository.dart';
+import '../features/sync/data/http_sync_transport.dart';
 import '../features/sync/domain/sync_outbox_repository.dart';
+import '../features/sync/domain/sync_transport.dart';
+import '../features/sync/domain/sync_worker.dart';
 import 'configuration/app_config.dart';
 
 final appConfigProvider = Provider<AppConfig>(
@@ -147,6 +152,10 @@ final authSessionStoreProvider = Provider<SecureAuthSessionStore>((ref) {
   );
 });
 
+final socialIdentityGatewayProvider = Provider<SocialIdentityGateway>((ref) {
+  return ConfiguredSocialIdentityGateway(config: ref.watch(appConfigProvider));
+});
+
 final authServiceProvider = Provider<AuthService>((ref) {
   return LocalAuthService(
     accounts: ref.watch(accountRepositoryProvider),
@@ -154,6 +163,26 @@ final authServiceProvider = Provider<AuthService>((ref) {
     ids: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
     analytics: ref.watch(analyticsClientProvider),
+    social: ref.watch(socialIdentityGatewayProvider),
+  );
+});
+
+final syncTransportProvider = Provider<SyncTransport>((ref) {
+  return HttpSyncTransport(
+    api: ref.watch(apiClientProvider),
+    logger: ref.watch(appLoggerProvider),
+  );
+});
+
+final syncWorkerProvider = Provider<SyncWorker>((ref) {
+  final config = ref.watch(appConfigProvider);
+  return SyncWorker(
+    outbox: ref.watch(syncOutboxRepositoryProvider),
+    transport: ref.watch(syncTransportProvider),
+    auth: ref.watch(authServiceProvider),
+    accounts: ref.watch(accountRepositoryProvider),
+    logger: ref.watch(appLoggerProvider),
+    enabled: config.cloudSyncEnabled,
   );
 });
 

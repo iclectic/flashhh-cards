@@ -25,4 +25,4 @@ Study modes include classic flip grading, cram before an exam, cloze deletions, 
 ## Support
 
 - Email: privacy@flashhh.app
-- Privacy policy: host `docs/store/privacy-policy.md` and link it from the listing
+- Privacy policy: `https://iclectic.github.io/flashhh-cards/store/privacy-policy.html`

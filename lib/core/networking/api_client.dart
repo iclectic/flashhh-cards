@@ -9,9 +9,14 @@ abstract interface class ApiClient {
   Future<Map<String, Object?>> getJson(
     String path, {
     Map<String, Object?>? query,
+    Map<String, String>? headers,
   });
 
-  Future<Map<String, Object?>> postJson(String path, {Object? body});
+  Future<Map<String, Object?>> postJson(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+  });
 }
 
 final class DioApiClient implements ApiClient {
@@ -31,15 +36,32 @@ final class DioApiClient implements ApiClient {
   Future<Map<String, Object?>> getJson(
     String path, {
     Map<String, Object?>? query,
+    Map<String, String>? headers,
   }) async {
     _assertPath(path);
-    return _send(() => _dio.get<Object>(path, queryParameters: query));
+    return _send(
+      () => _dio.get<Object>(
+        path,
+        queryParameters: query,
+        options: headers == null ? null : Options(headers: headers),
+      ),
+    );
   }
 
   @override
-  Future<Map<String, Object?>> postJson(String path, {Object? body}) async {
+  Future<Map<String, Object?>> postJson(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+  }) async {
     _assertPath(path);
-    return _send(() => _dio.post<Object>(path, data: body));
+    return _send(
+      () => _dio.post<Object>(
+        path,
+        data: body,
+        options: headers == null ? null : Options(headers: headers),
+      ),
+    );
   }
 
   Future<Map<String, Object?>> _send(

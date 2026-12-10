@@ -92,4 +92,21 @@ void main() {
       throwsStateError,
     );
   });
+
+  test('wires privacy, social, and sync dart-defines', () {
+    final config = AppConfig.parse(
+      environmentName: 'development',
+      apiBaseUrl: 'http://127.0.0.1:8080',
+      maxUploadBytes: 1024,
+      maxGeneratedCards: 10,
+      privacyPolicyUrl: 'https://iclectic.github.io/flashhh-cards/store/privacy-policy.html',
+      googleSignInClientId: 'client.apps.googleusercontent.com',
+      appleSignInEnabled: true,
+      cloudSyncEnabled: false,
+    );
+    expect(config.privacyPolicyUrl?.host, 'iclectic.github.io');
+    expect(config.googleSignInConfigured, isTrue);
+    expect(config.appleSignInEnabled, isTrue);
+    expect(config.cloudSyncEnabled, isFalse);
+  });
 }

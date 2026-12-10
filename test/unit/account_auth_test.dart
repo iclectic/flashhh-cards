@@ -2,10 +2,12 @@ import 'package:drift/native.dart';
 import 'package:flashhh_cards/core/analytics/analytics_client.dart';
 import 'package:flashhh_cards/core/errors/app_exception.dart';
 import 'package:flashhh_cards/core/storage/database/app_database.dart';
+import 'package:flashhh_cards/features/authentication/data/configured_social_identity_gateway.dart';
 import 'package:flashhh_cards/features/authentication/data/drift_account_repository.dart';
 import 'package:flashhh_cards/features/authentication/data/local_auth_service.dart';
 import 'package:flashhh_cards/features/authentication/data/secure_auth_session_store.dart';
 import 'package:flashhh_cards/features/authentication/domain/account_validator.dart';
+import 'package:flashhh_cards/features/authentication/domain/social_identity.dart';
 import 'package:flashhh_cards/features/authentication/domain/user_account.dart';
 import 'package:flashhh_cards/features/sync/data/drift_sync_outbox_repository.dart';
 import 'package:flashhh_cards/features/sync/domain/sync_models.dart';
@@ -22,6 +24,7 @@ void main() {
   late DriftSyncOutboxRepository outbox;
   late DriftAccountRepository accounts;
   late LocalAuthService auth;
+  late _FakeSocialGateway social;
 
   setUp(() {
     database = AppDatabase(NativeDatabase.memory());
@@ -29,6 +32,7 @@ void main() {
     ids = SequentialIdGenerator();
     logger = RecordingLogger();
     secureStore = MemorySecureStore();
+    social = _FakeSocialGateway();
     outbox = DriftSyncOutboxRepository(
       database: database,
       ids: ids,
@@ -51,6 +55,7 @@ void main() {
       ids: ids,
       clock: clock,
       analytics: const NoOpAnalyticsClient(),
+      social: social,
     );
   });
 
@@ -98,14 +103,68 @@ void main() {
     expect(secureStore.values, isEmpty);
   });
 
-  test('google and apple are honest failures', () async {
+  test('unconfigured google and apple stay honest failures', () async {
+    final closed = LocalAuthService(
+      accounts: accounts,
+      sessions: SecureAuthSessionStore(
+        secureStore: secureStore,
+        logger: logger,
+      ),
+      ids: ids,
+      clock: clock,
+      analytics: const NoOpAnalyticsClient(),
+      social: const UnavailableSocialIdentityGateway(),
+    );
     expect(
-      () => auth.signInWithGoogle(),
+      () => closed.signInWithGoogle(),
       throwsA(isA<AuthenticationException>()),
     );
     expect(
-      () => auth.signInWithApple(),
+      () => closed.signInWithApple(),
       throwsA(isA<AuthenticationException>()),
     );
   });
+
+  test('configured social providers upgrade the guest row', () async {
+    social.google = const SocialIdentity(
+      provider: AuthProvider.google,
+      email: 'g@flashhh.app',
+      displayName: 'G User',
+    );
+    final guest = await accounts.ensureLocalAccount();
+    final linked = await auth.signInWithGoogle();
+    expect(linked.account.id, guest.id);
+    expect(linked.account.authProvider, AuthProvider.google);
+    expect(linked.account.email, 'g@flashhh.app');
+    expect(linked.session.provider, AuthProvider.google);
+  });
+}
+
+final class _FakeSocialGateway implements SocialIdentityGateway {
+  SocialIdentity? google;
+  SocialIdentity? apple;
+
+  @override
+  bool get googleAvailable => google != null;
+
+  @override
+  bool get appleAvailable => apple != null;
+
+  @override
+  Future<SocialIdentity> signInWithGoogle() async {
+    final value = google;
+    if (value == null) {
+      throw const AuthenticationException(message: 'Google unavailable');
+    }
+    return value;
+  }
+
+  @override
+  Future<SocialIdentity> signInWithApple() async {
+    final value = apple;
+    if (value == null) {
+      throw const AuthenticationException(message: 'Apple unavailable');
+    }
+    return value;
+  }
 }

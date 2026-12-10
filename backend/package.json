@@ -6,7 +6,7 @@
   "description": "Flashhh PDF extraction and flashcard generation API. Provider keys stay here — never in the mobile app.",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/*.test.js"
+    "test": "NODE_ENV=test node --test test/*.test.js"
   },
   "engines": {
     "node": ">=20"

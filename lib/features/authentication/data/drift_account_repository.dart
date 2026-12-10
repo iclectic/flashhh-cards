@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/errors/app_exception.dart';
 import '../../../core/storage/database/app_database.dart';
 import '../../../core/utilities/app_logger.dart';
 import '../../../core/utilities/clock.dart';
@@ -56,7 +57,30 @@ final class DriftAccountRepository implements AccountRepository {
     required String email,
     required String displayName,
   }) {
-    final validatedEmail = AccountValidator.email(email);
+    return linkProvider(
+      provider: AuthProvider.email,
+      email: email,
+      displayName: displayName,
+    );
+  }
+
+  @override
+  Future<UserAccount> linkProvider({
+    required AuthProvider provider,
+    String? email,
+    required String displayName,
+  }) {
+    if (provider == AuthProvider.guest) {
+      throw const ValidationException(
+        message: 'Pick email, Google, or Apple to link this device account.',
+      );
+    }
+    final validatedEmail = email == null || email.trim().isEmpty
+        ? null
+        : AccountValidator.email(email);
+    if (provider == AuthProvider.email && validatedEmail == null) {
+      throw const ValidationException(message: 'Enter an email address.');
+    }
     final validatedName = AccountValidator.displayName(displayName);
     return runDatabase(
       logger: _logger,
@@ -69,7 +93,7 @@ final class DriftAccountRepository implements AccountRepository {
           UsersCompanion(
             email: Value(validatedEmail),
             displayName: Value(validatedName),
-            authProvider: Value(AuthProvider.email.name),
+            authProvider: Value(provider.name),
             isGuest: const Value(false),
           ),
         );
@@ -77,7 +101,7 @@ final class DriftAccountRepository implements AccountRepository {
           id: current.id,
           email: validatedEmail,
           displayName: validatedName,
-          authProvider: AuthProvider.email,
+          authProvider: provider,
           isGuest: false,
           createdAt: current.createdAt,
         );

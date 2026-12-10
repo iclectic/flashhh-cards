@@ -11,6 +11,10 @@ Provider keys stay here — never in the Flutter app.
 | `POST` | `/v1/documents/extract` | Multipart PDF upload → text sections |
 | `POST` | `/v1/flashcards/generate` | Sections → structured draft cards |
 | `POST` | `/v1/diagnostics/crash` | Scrubbed client crash / log ingest |
+| `POST` | `/v1/sync/push` | Bearer + `X-Flashhh-User-Id` → accept outbox entries |
+| `GET` | `/v1/sync/pull` | Bearer + `X-Flashhh-User-Id` → list stored entries |
+
+Sync storage is in-memory (fine for local/dev). Replace with durable storage before multi-instance production.
 
 Without `OPENAI_API_KEY`, generation uses the local heuristic so development still works.
 

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flashhh privacy policy</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #0f172a;
+      --muted: #475569;
+      --teal: #0f766e;
+      --bg: #ecfdf5;
+      --paper: #ffffff;
+    }
+    body {
+      margin: 0;
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #ccfbf1 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #99f6e4 0%, transparent 50%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+    .brand {
+      font-size: clamp(2rem, 5vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--teal);
+      margin: 0 0 0.35rem;
+    }
+    h1 {
+      font-size: clamp(1.35rem, 3vw, 1.75rem);
+      margin: 0 0 0.5rem;
+    }
+    .meta { color: var(--muted); margin-bottom: 1.75rem; }
+    section {
+      background: var(--paper);
+      border: 1px solid #a7f3d0;
+      border-radius: 1rem;
+      padding: 1.25rem 1.35rem;
+      margin: 0 0 1rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin: 0 0 0.65rem;
+      color: var(--teal);
+    }
+    ul { margin: 0; padding-left: 1.2rem; }
+    li { margin: 0.35rem 0; }
+    a { color: var(--teal); }
+    footer {
+      margin-top: 1.5rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">Flashhh</p>
+    <h1>Privacy policy</h1>
+    <p class="meta">Last updated: 10 December 2026 (Europe/London).</p>
+
+    <section>
+      <p>
+        Flashhh is a local-first study app. This page is the hosted privacy
+        policy for store listings and in-app links. Replace the contact line
+        before a public release.
+      </p>
+    </section>
+
+    <section>
+      <h2>What stays on your device</h2>
+      <ul>
+        <li>Decks, flashcards, study sessions, quiz attempts, and insights are stored in an on-device SQLite database.</li>
+        <li>Theme and onboarding preferences stay on the device.</li>
+        <li>Optional email, Google, or Apple linking stores a local session token in the platform secure store. Provider buttons appear only when those sign-in services are configured for the build.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What may leave the device</h2>
+      <ul>
+        <li>PDF bytes and paste-notes leave the device only when you start a generation job. The API keeps them only for that job; the app does not retain PDF bytes after upload.</li>
+        <li>When cloud sync is enabled and you are signed in, queued deck and card changes may sync to the Flashhh API over HTTPS.</li>
+        <li>Analytics events, when enabled, never include question text, answers, emails, tokens, or file contents.</li>
+        <li>Optional crash reports send scrubbed diagnostics (error type, truncated message) — never card content or tokens.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Your choices</h2>
+      <ul>
+        <li>Guest mode works fully offline for decks, cards, study, cram, quizzes, and insights.</li>
+        <li>You can delete decks, cards, and import metadata from the app.</li>
+        <li>You can sign out to guest mode; cloud sync then pauses until you link an account again.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Contact</h2>
+      <p><a href="mailto:privacy@flashhh.app">privacy@flashhh.app</a> (placeholder — update before store submission)</p>
+    </section>
+
+    <footer>
+      Source markdown:
+      <a href="./privacy-policy.md">privacy-policy.md</a>
+    </footer>
+  </main>
+</body>
+</html>

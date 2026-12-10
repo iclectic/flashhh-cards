@@ -1,6 +1,6 @@
 # Flashhh architecture
 
-Flashhh is a local-first flashcard application. Phases 1–14 cover foundation through advanced study plus Phase 10 hardening (a11y, pagination, offline banner, privacy, crash seam). Google/Apple providers, cloud sync transport, and branded store assets are not finished yet. The product vision and later phases live in [product-roadmap.md](product-roadmap.md).
+Flashhh is a local-first flashcard application. Phases 1–14 cover foundation through advanced study plus Phase 10 hardening. Hosted privacy, screenshot slots, gated Google/Apple sign-in, HTTP sync transport, and Drift SQLite WASM for web are wired. The product vision lives in [product-roadmap.md](product-roadmap.md).
 
 ## What already existed
 
@@ -11,12 +11,12 @@ The repository contained only a title in `README.md`. There was no Flutter proje
 - Feature-first layout. A feature gets `domain`, `data`, and `presentation` only when that feature has something real in that layer.
 - Riverpod is the composition root (`lib/app/dependencies.dart`). Providers are written by hand. `riverpod_generator` was skipped so the graph stays readable next to the Freezed and Drift generators that already run.
 - Drift (SQLite) is the offline store. Repository interfaces stay free of Drift types so a sync implementation can sit beside the local one later.
-- The app opens on a local guest account. Authentication must not block someone from creating decks. Email linking upgrades that same UUID row; Google/Apple wait on the account service.
+- The app opens on a local guest account. Authentication must not block someone from creating decks. Email / Google / Apple linking upgrades that same UUID row. Provider buttons appear only when dart-defines configure them.
 - Identifiers are UUID v4. Timestamps stored in the database are UTC. “Today” and streaks use the device’s local calendar.
 - Decks and cards are soft-deleted (`deletedAt`) so a future sync can propagate deletions. `cardCount` is computed from living cards.
 - Scheduling columns exist so a spaced-repetition algorithm can be added without a redesign. No scheduler writes them yet. Ease is stored as integer thousandths (`easeFactorMillis`, default 2500) and exposed as `easeFactor` 2.5. That matches SM-2. FSRS would be a later schema migration if we choose it over SM-2.
 - The client never holds an AI provider key. `HttpAiFlashcardGenerator` and `HttpDocumentTextExtractor` call the Flashhh API. `HeuristicAiFlashcardGenerator` drafts cards on-device when the API is unreachable (notes path).
-- Web is not a supported runtime until SQLite WASM assets are added. `AppDatabase.open()` uses the native application-support directory.
+- Web uses Drift SQLite WASM (`web/sqlite3.wasm` + `web/drift_worker.js`) via `DriftWebOptions`. Native builds still use the application-support directory.
 
 ## Folder structure
 
@@ -37,7 +37,7 @@ lib/
     flashcards/         card model, validation, repository, form + deck card list
     study/              due policy, streak, SM-2, session repo, study UI
     ai_generation/      import, HTTP + heuristic generation, draft review
-    sync/               outbox queue for future cloud sync
+    sync/               outbox queue, HTTP transport, sync worker
     quiz/               exam-mode quizzes, attempts, answers
     insights/           weak tags/cards, calendar, retention, next actions
 backend/                Express extract + generate API (optional OpenAI)
@@ -123,8 +123,8 @@ Not added yet: sign-in SDKs (Google/Apple), a vendor Sentry/Crashlytics adapter 
 6. PDF pick and validation. Done (extraction/generation wait on the backend).
 7. Backend service and provider abstraction. Structured output only. Done.
 8. Generation progress, draft review, save into a deck. Done.
-9. Email link + sync outbox. Guest mode remains. Done (Google/Apple + cloud transport later).
-10. Accessibility, performance, security, and store hardening. Done (branded icons/splash and hosted privacy URL remain for submission).
+9. Email link + sync outbox + HTTP sync transport. Guest mode remains. Google/Apple gated by dart-defines. Done.
+10. Accessibility, performance, security, and store hardening. Done (device screenshot captures remain before store submit).
 11. Quizzes from a deck (MCQ / short answer / timed) with stored results. Done.
 12. Insights: weak tags/cards, study calendar, retention, next actions. Done.
 13. Text/note import polish — largely covered by Phases 7–8 notes path.
@@ -156,7 +156,7 @@ Route: `/import`. The person picks a PDF; the client validates name/type/size an
 
 ## Phase 9 behaviour
 
-Settings shows Account and Sync. Linking an email upgrades the guest row in place and stores a local session in secure storage. Deck, card, and account writes enqueue `sync_outbox` rows. Cloud sync is not connected; the UI says so. Google and Apple are not offered as dead buttons.
+Settings shows Account and Sync. Linking email / Google / Apple upgrades the guest row in place and stores a local session in secure storage. Provider buttons appear only when configured. Deck, card, and account writes enqueue `sync_outbox` rows. `SyncWorker` + `HttpSyncTransport` push to `POST /v1/sync/push` when signed in.
 
 ## Phase 11 behaviour
 
@@ -172,8 +172,8 @@ Flashcards store `cardType` (`basic` | `cloze` | `reverse`). Cloze questions use
 
 ## Phase 10 behaviour
 
-Study and quiz progress bars expose labeled semantics; loading views are live regions. Deck detail can load more than the first 50 cards. Import screens show an offline banner via `connectivity_plus`. Settings → Privacy loads `docs/store/privacy-policy.md`. Store checklist lives in `docs/store/`.
+Study and quiz progress bars expose labeled semantics; loading views are live regions. Deck detail can load more than the first 50 cards. Import screens show an offline banner via `connectivity_plus`. Settings → Privacy loads `docs/store/privacy-policy.md` and links the hosted GitHub Pages URL. Store checklist lives in `docs/store/`.
 
 ## Store polish behaviour
 
-Launcher icons and splash use the Flashhh teal flashcard mark. `CrashReporter` logs locally and, when `CRASH_INGEST_URL` is set, POSTs scrubbed diagnostics to the backend (`POST /v1/diagnostics/crash`). CI runs Flutter analyze/test and backend tests on push and pull requests.
+Launcher icons and splash use the Flashhh teal flashcard mark. `CrashReporter` logs locally and, when `CRASH_INGEST_URL` is set, POSTs scrubbed diagnostics to the backend (`POST /v1/diagnostics/crash`). CI runs Flutter analyze/test and backend tests on push and pull requests. Docs deploy to GitHub Pages. Screenshot placeholders live under `docs/store/screenshots/`.

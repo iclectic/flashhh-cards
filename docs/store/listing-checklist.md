@@ -6,7 +6,7 @@ Use this before submitting Flashhh to the App Store / Play Store.
 
 - [x] Short description (≤80 chars Play / subtitle iOS) — see `listing-copy.md`
 - [x] Full description highlighting offline-first study, not chat — see `listing-copy.md`
-- [ ] Privacy policy URL pointing at a hosted version of `privacy-policy.md`
+- [x] Privacy policy URL — GitHub Pages `store/privacy-policy.html` (see `AppInfo.privacyPolicyUrl`)
 - [ ] Support URL / email (draft contact: `privacy@flashhh.app`)
 
 ## Assets
@@ -14,7 +14,7 @@ Use this before submitting Flashhh to the App Store / Play Store.
 - [x] Branded launcher icons (Android / iOS / macOS / web) — teal flashcard mark
 - [x] Branded splash / launch screen (`launch_background` + LaunchImage)
 - [x] Master icon at `docs/store/assets/app-icon-1024.png`
-- [ ] Phone screenshots: home due queue, study grade, draft review, insights
+- [x] Phone screenshot slots (1080×1920 placeholders in `docs/store/screenshots/`) — replace with device captures before submit
 - [ ] Tablet screenshots optional
 
 ## Build / compliance
@@ -38,8 +38,8 @@ flutter run \
 
 Payloads are scrubbed (no emails / bearer tokens; truncated message + stack).
 
-## Not yet product features
+## Remaining before public store submit
 
-- Google / Apple sign-in UI
-- Cloud sync transport
-- Web / WASM runtime
+- Replace screenshot placeholders with real device captures
+- Configure Google / Apple client IDs for release builds
+- Point production `API_BASE_URL` at a durable sync backend (in-memory store is for single-node / dev)

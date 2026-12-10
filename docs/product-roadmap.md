@@ -183,14 +183,18 @@ Paste/notes join the same pipeline at “chunk → generate”.
 
 **Phase 10** (prior branch): a11y, load-more, offline banner, privacy checklist.
 
-**Store polish** (this branch):
+**Store polish + platform** (landed):
 
 1. Branded launcher icons + splash (Android / iOS / macOS / web).
 2. Optional remote crash ingest (`CRASH_INGEST_URL` → `POST /v1/diagnostics/crash`).
 3. GitHub Actions CI for Flutter + backend.
 4. Store listing copy draft + checklist updates.
+5. Hosted privacy URL (GitHub Pages) + screenshot placeholders.
+6. Gated Google / Apple sign-in (dart-defines).
+7. Cloud sync transport (`SyncWorker` + `/v1/sync/*`).
+8. Web Drift SQLite WASM assets.
 
-**Next up:** host privacy URL + screenshots, or Google–Apple auth / sync transport.
+**Next up:** durable sync persistence (replace in-memory store), real device screenshots, production OAuth client IDs.
 
 ---
 
