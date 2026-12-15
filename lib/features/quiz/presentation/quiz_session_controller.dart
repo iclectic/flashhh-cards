@@ -93,6 +93,13 @@ final class QuizSessionController extends AsyncNotifier<QuizSessionState> {
   final String attemptId;
   Timer? _ticker;
 
+  /// True while an answer or the final submission is being written. A
+  /// second tap, a keyboard submit and the timer can otherwise race and
+  /// record the same question twice.
+  bool _busy = false;
+
+  bool get isBusy => _busy;
+
   @override
   Future<QuizSessionState> build() async {
     final pendingStore = ref.read(pendingQuizSessionStoreProvider);
@@ -146,17 +153,29 @@ final class QuizSessionController extends AsyncNotifier<QuizSessionState> {
   }
 
   Future<void> submitCurrent() async {
+    if (_busy) {
+      return;
+    }
+    _busy = true;
+    try {
+      await _submit();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _submit() async {
     final current = state.asData?.value;
     if (current == null || current.finished) {
       return;
     }
     if (current.timedOut) {
-      await finish(expired: true);
+      await _finish(expired: true);
       return;
     }
     final question = current.currentQuestion;
     if (question == null) {
-      await finish();
+      await _finish();
       return;
     }
     final given = question.type == QuizQuestionType.mcq
@@ -203,6 +222,18 @@ final class QuizSessionController extends AsyncNotifier<QuizSessionState> {
   }
 
   Future<void> finish({bool expired = false}) async {
+    if (_busy) {
+      return;
+    }
+    _busy = true;
+    try {
+      await _finish(expired: expired);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _finish({bool expired = false}) async {
     final current = state.asData?.value;
     if (current == null || current.finished) {
       return;
@@ -267,6 +298,7 @@ final class QuizSessionController extends AsyncNotifier<QuizSessionState> {
         return;
       }
       if (current.timedOut) {
+        // An in-flight submit finishes first; the next tick retries.
         await finish(expired: true);
         return;
       }

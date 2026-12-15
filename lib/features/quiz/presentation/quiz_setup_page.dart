@@ -4,13 +4,18 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/dependencies.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_motion.dart';
+import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_typography.dart';
 import '../../../core/analytics/analytics_event.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/validation/field_limits.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/error_state_view.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../decks/domain/deck.dart';
 import '../domain/pending_quiz_session.dart';
@@ -71,13 +76,26 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
             children: [
               Text(
                 'Prove what you know',
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Quizzes are separate from spaced review. Results are stored on '
-                'this device.',
-                style: Theme.of(context).textTheme.bodyMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.lock_clock_outlined,
+                    size: 18,
+                    color: FlashhhColors.of(context).textMuted,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Quizzes are separate from spaced review. Results are '
+                      'stored on this device.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.lg),
               if (value.isEmpty)
@@ -89,75 +107,111 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
                   onAction: () => context.push(AppRoutes.deckNew),
                 )
               else ...[
-                DropdownMenu<String>(
-                  initialSelection: _deckId ?? value.first.id,
-                  label: const Text('Deck'),
-                  expandedInsets: EdgeInsets.zero,
-                  onSelected: (id) => setState(() => _deckId = id),
-                  dropdownMenuEntries: [
-                    for (final deck in value)
-                      DropdownMenuEntry(
-                        value: deck.id,
-                        label: '${deck.name} (${deck.cardCount})',
-                        enabled: deck.cardCount > 0,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text('Questions: $_count'),
-                Slider(
-                  value: _count.toDouble(),
-                  min: 1,
-                  max: FieldLimits.quizQuestionMax.toDouble(),
-                  divisions: FieldLimits.quizQuestionMax - 1,
-                  label: '$_count',
-                  onChanged: (value) => setState(() => _count = value.round()),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Question style',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
+                _SetupPanel(
                   children: [
-                    for (final style in QuizQuestionStyle.values)
-                      ChoiceChip(
-                        label: Text(_styleLabel(style)),
-                        selected: _style == style,
-                        onSelected: (_) => setState(() => _style = style),
-                      ),
+                    DropdownMenu<String>(
+                      initialSelection: _deckId ?? value.first.id,
+                      label: const Text('Deck'),
+                      expandedInsets: EdgeInsets.zero,
+                      onSelected: (id) => setState(() => _deckId = id),
+                      dropdownMenuEntries: [
+                        for (final deck in value)
+                          DropdownMenuEntry(
+                            value: deck.id,
+                            label: '${deck.name} (${deck.cardCount})',
+                            enabled: deck.cardCount > 0,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.mdl),
+                    _LabelledValue(label: 'Questions', value: '$_count'),
+                    Slider(
+                      value: _count.toDouble(),
+                      min: 1,
+                      max: FieldLimits.quizQuestionMax.toDouble(),
+                      divisions: FieldLimits.quizQuestionMax - 1,
+                      label: '$_count',
+                      semanticFormatterCallback: (value) =>
+                          '${value.round()} questions',
+                      onChanged: (value) =>
+                          setState(() => _count = value.round()),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Question style',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        for (final style in QuizQuestionStyle.values)
+                          ChoiceChip(
+                            label: Text(_styleLabel(style)),
+                            selected: _style == style,
+                            onSelected: (_) => setState(() => _style = style),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Timed exam'),
-                  subtitle: Text(
-                    _timed
-                        ? '$_timedMinutes minute limit for the whole quiz'
-                        : 'No countdown',
-                  ),
-                  value: _timed,
-                  onChanged: (value) => setState(() => _timed = value),
+                const SizedBox(height: AppSpacing.smd),
+                _SetupPanel(
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.timer_outlined,
+                        color: _timed
+                            ? FlashhhColors.of(context).hard
+                            : FlashhhColors.of(context).textMuted,
+                      ),
+                      title: const Text('Timed exam'),
+                      subtitle: Text(
+                        _timed
+                            ? '$_timedMinutes minute limit for the whole quiz'
+                            : 'No countdown',
+                      ),
+                      value: _timed,
+                      onChanged: (value) => setState(() => _timed = value),
+                    ),
+                    AnimatedSize(
+                      duration: AppMotion.of(context, AppMotion.base),
+                      curve: AppMotion.easeOut,
+                      alignment: Alignment.topCenter,
+                      child: _timed
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _LabelledValue(
+                                  label: 'Minutes',
+                                  value: '$_timedMinutes',
+                                ),
+                                Slider(
+                                  value: _timedMinutes.toDouble(),
+                                  min: 1,
+                                  max: FieldLimits.quizTimedMinutesMax
+                                      .toDouble(),
+                                  divisions:
+                                      FieldLimits.quizTimedMinutesMax - 1,
+                                  label: '$_timedMinutes',
+                                  semanticFormatterCallback: (value) =>
+                                      '${value.round()} minutes',
+                                  onChanged: (value) => setState(
+                                    () => _timedMinutes = value.round(),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                  ],
                 ),
-                if (_timed) ...[
-                  Text('Minutes: $_timedMinutes'),
-                  Slider(
-                    value: _timedMinutes.toDouble(),
-                    min: 1,
-                    max: FieldLimits.quizTimedMinutesMax.toDouble(),
-                    divisions: FieldLimits.quizTimedMinutesMax - 1,
-                    label: '$_timedMinutes',
-                    onChanged: (value) =>
-                        setState(() => _timedMinutes = value.round()),
-                  ),
-                ],
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton.icon(
                   onPressed: _starting ? null : () => _start(value),
-                  icon: const Icon(Icons.play_arrow),
+                  icon: const Icon(Icons.play_arrow_rounded),
                   label: Text(_starting ? 'Starting…' : 'Start quiz'),
                 ),
               ],
@@ -178,15 +232,27 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
                     for (final attempt in value)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          attempt.completedAt == null
-                              ? Icons.hourglass_empty
-                              : Icons.fact_check_outlined,
-                        ),
+                        leading: attempt.completedAt == null
+                            ? const Icon(Icons.hourglass_empty_rounded)
+                            : ProgressRing(
+                                value: attempt.questionCount == 0
+                                    ? 0
+                                    : attempt.correctCount /
+                                          attempt.questionCount,
+                                color: FlashhhColors.of(context).good,
+                                size: 36,
+                                stroke: 4,
+                              ),
                         title: Text(
                           '${attempt.correctCount}/${attempt.questionCount} correct',
+                          style: const TextStyle(
+                            fontFeatures: AppTypography.tabular,
+                          ),
                         ),
                         subtitle: Text(_historySubtitle(attempt)),
+                        trailing: attempt.completedAt == null
+                            ? null
+                            : const Icon(Icons.chevron_right_rounded),
                         onTap: attempt.completedAt == null
                             ? null
                             : () => context.push(
@@ -283,5 +349,61 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
     final style = _styleLabel(attempt.questionStyle);
     final timed = attempt.timedSeconds == null ? 'untimed' : 'timed';
     return '$style · $timed';
+  }
+}
+
+class _SetupPanel extends StatelessWidget {
+  const _SetupPanel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FlashhhColors.of(context);
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.borderLg,
+        side: BorderSide(color: colors.hairline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
+class _LabelledValue extends StatelessWidget {
+  const _LabelledValue({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontFeatures: AppTypography.tabular,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
