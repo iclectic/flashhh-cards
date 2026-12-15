@@ -44,9 +44,8 @@ class SettingsPage extends ConsumerWidget {
               ),
               AsyncError(:final error) => Text(
                 failureFor(error).message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: Theme.of(context).colorScheme.error),
               ),
               AsyncData(:final value) => _AccountSection(account: value),
             },
@@ -62,8 +61,8 @@ class SettingsPage extends ConsumerWidget {
                   Text(
                     !status.cloudSyncAvailable
                         ? status.pendingCount == 0
-                            ? 'No local changes queued. Cloud sync is disabled for this build.'
-                            : '${status.pendingCount} local changes queued. Cloud sync is disabled for this build.'
+                              ? 'No local changes queued. Cloud sync is disabled for this build.'
+                              : '${status.pendingCount} local changes queued. Cloud sync is disabled for this build.'
                         : status.pendingCount == 0
                         ? 'No local changes waiting. Cloud sync transport is ready when you are signed in.'
                         : '${status.pendingCount} changes waiting to sync.',
@@ -148,13 +147,16 @@ class SettingsPage extends ConsumerWidget {
     final message = switch (result.outcome) {
       SyncRunOutcome.skippedNoSession =>
         'Link an account before syncing to the cloud.',
-      SyncRunOutcome.skippedDisabled => 'Cloud sync is disabled for this build.',
+      SyncRunOutcome.skippedDisabled =>
+        'Cloud sync is disabled for this build.',
       SyncRunOutcome.idle => 'Nothing pending to sync.',
-      SyncRunOutcome.pushed => result.errorMessage != null
-          ? result.errorMessage!
-          : 'Synced ${result.pushedCount} change(s).',
+      SyncRunOutcome.pushed =>
+        result.errorMessage != null
+            ? result.errorMessage!
+            : 'Synced ${result.pushedCount} change(s).',
     };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -251,18 +253,14 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
               onPressed: _submitting ? null : _google,
-              child: Text(
-                _submitting ? 'Signing in…' : 'Continue with Google',
-              ),
+              child: Text(_submitting ? 'Signing in…' : 'Continue with Google'),
             ),
           ],
           if (social.appleAvailable) ...[
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
               onPressed: _submitting ? null : _apple,
-              child: Text(
-                _submitting ? 'Signing in…' : 'Continue with Apple',
-              ),
+              child: Text(_submitting ? 'Signing in…' : 'Continue with Apple'),
             ),
           ],
           if (!social.googleAvailable && !social.appleAvailable) ...[
@@ -338,13 +336,12 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
   void _showAccountResult(String success) {
     final next = ref.read(accountControllerProvider);
     if (next.hasError) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failureFor(next.error!).message)),
-      );
-    } else {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(success)));
+      ).showSnackBar(SnackBar(content: Text(failureFor(next.error!).message)));
+    } else {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(success)));
     }
   }
 

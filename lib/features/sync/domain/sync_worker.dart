@@ -71,10 +71,7 @@ final class SyncWorker {
           pushed += 1;
         }
       }
-      return SyncRunResult(
-        outcome: SyncRunOutcome.pushed,
-        pushedCount: pushed,
-      );
+      return SyncRunResult(outcome: SyncRunOutcome.pushed, pushedCount: pushed);
     } on AppException catch (error) {
       _logger.warning('Sync push failed: ${error.message}');
       for (final entry in pending) {

@@ -47,7 +47,8 @@ final class LocalAuthService implements AuthService {
   }
 
   @override
-  Future<({UserAccount account, AuthSession session})> signInWithGoogle() async {
+  Future<({UserAccount account, AuthSession session})>
+  signInWithGoogle() async {
     final identity = await _social.signInWithGoogle();
     final account = await _accounts.linkProvider(
       provider: AuthProvider.google,

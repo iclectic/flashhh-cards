@@ -22,9 +22,7 @@ final class QuizQuestionBuilder {
     }
     final pool = List<Flashcard>.from(cards)..shuffle(_random);
     final selected = pool.take(count.clamp(1, pool.length)).toList();
-    final answers = {
-      for (final card in cards) card.id: card.answer,
-    };
+    final answers = {for (final card in cards) card.id: card.answer};
     return [
       for (var index = 0; index < selected.length; index++)
         _buildOne(

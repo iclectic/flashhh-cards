@@ -1,17 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/dependencies.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/deck_stack.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/error_state_view.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../flashcards/domain/flashcard.dart';
 import '../../flashcards/presentation/deck_cards_controller.dart';
+import '../../study/domain/cloze_parser.dart';
+import '../../study/domain/interval_preview.dart';
 import '../../study/domain/study_models.dart';
 import '../domain/deck.dart';
 import 'deck_list_controller.dart';
@@ -70,27 +79,17 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
     final cardsAsync = ref.watch(deckCardsControllerProvider(deck.id));
+    final now = ref.watch(clockProvider).now();
     final cardLabel = deck.cardCount == 1
         ? '1 card'
         : '${deck.cardCount} cards';
+    final searching = _searchController.text.trim().isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(deck.name),
         actions: [
-          if (deck.cardCount > 0) ...[
-            IconButton(
-              tooltip: 'Quiz deck',
-              onPressed: () => context.push(AppRoutes.quizDeck(deck.id)),
-              icon: const Icon(Icons.quiz_outlined),
-            ),
-            IconButton(
-              tooltip: 'Study deck',
-              onPressed: () => context.push(AppRoutes.studyDeck(deck.id)),
-              icon: const Icon(Icons.school_outlined),
-            ),
-          ],
           IconButton(
             tooltip: 'Edit deck',
             onPressed: () => context.push(AppRoutes.deckEdit(deck.id)),
@@ -99,14 +98,9 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
           IconButton(
             tooltip: 'Delete deck',
             onPressed: () => _deleteDeck(context),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(Icons.delete_outline_rounded),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(AppRoutes.cardNew(deck.id)),
-        icon: const Icon(Icons.add),
-        label: const Text('Add card'),
       ),
       body: ResponsiveContent(
         child: RefreshIndicator(
@@ -124,97 +118,105 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
-                  AppSpacing.md,
+                  0,
                   AppSpacing.md,
                   0,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    Text(deck.name, style: theme.textTheme.headlineSmall),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      cardLabel,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, left: 4),
+                          child: DeckStack(
+                            deckId: deck.id,
+                            cardCount: deck.cardCount,
+                            width: 84,
+                            heroTag: 'deck-stack-${deck.id}',
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.mdl),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  deck.name,
+                                  style: theme.textTheme.headlineMedium,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                cardLabel,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: colors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     if (deck.description.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.md),
                       Text(deck.description, style: theme.textTheme.bodyLarge),
                     ],
                     if (deck.cardCount > 0) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      FilledButton.icon(
-                        onPressed: () =>
-                            context.push(AppRoutes.studyDeck(deck.id)),
-                        icon: const Icon(Icons.school_outlined),
-                        label: const Text('Study deck'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      OutlinedButton.icon(
-                        onPressed: () => context.push(
-                          AppRoutes.studyPath(
-                            deckId: deck.id,
-                            mode: StudySessionMode.cram,
-                          ),
-                        ),
-                        icon: const Icon(Icons.flash_on_outlined),
-                        label: const Text('Cram deck'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      OutlinedButton.icon(
-                        onPressed: () => context.push(
-                          AppRoutes.studyPath(
-                            deckId: deck.id,
-                            typedAnswer: true,
-                          ),
-                        ),
-                        icon: const Icon(Icons.keyboard_outlined),
-                        label: const Text('Typed study'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            context.push(AppRoutes.quizDeck(deck.id)),
-                        icon: const Icon(Icons.quiz_outlined),
-                        label: const Text('Quiz this deck'),
-                      ),
+                      const SizedBox(height: AppSpacing.mdl),
+                      _StudyActions(deckId: deck.id),
                     ],
                     const SizedBox(height: AppSpacing.lg),
-                    TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        labelText: 'Search cards',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _searchController.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  ref
-                                      .read(
-                                        deckCardsControllerProvider(
-                                          deck.id,
-                                        ).notifier,
-                                      )
-                                      .setSearchText('');
-                                  setState(() {});
-                                },
-                                icon: const Icon(Icons.clear),
-                              ),
+                    SectionHeader(
+                      title: 'Cards',
+                      subtitle: deck.cardCount == 0
+                          ? null
+                          : 'Tap a card to edit it',
+                      trailing: TextButton.icon(
+                        onPressed: () =>
+                            context.push(AppRoutes.cardNew(deck.id)),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Add card'),
                       ),
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (value) {
-                        ref
-                            .read(
-                              deckCardsControllerProvider(deck.id).notifier,
-                            )
-                            .setSearchText(value);
-                      },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.smd),
+                    if (deck.cardCount > 0) ...[
+                      TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          labelText: 'Search cards',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    ref
+                                        .read(
+                                          deckCardsControllerProvider(deck.id)
+                                              .notifier,
+                                        )
+                                        .setSearchText('');
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                        ),
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (value) {
+                          ref
+                              .read(
+                                deckCardsControllerProvider(deck.id).notifier,
+                              )
+                              .setSearchText(value);
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                   ]),
                 ),
               ),
@@ -230,9 +232,8 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                     hasScrollBody: false,
                     child: ErrorStateView(
                       message: failureFor(error).message,
-                      onRetry: () => ref.invalidate(
-                        deckCardsControllerProvider(deck.id),
-                      ),
+                      onRetry: () =>
+                          ref.invalidate(deckCardsControllerProvider(deck.id)),
                     ),
                   ),
                 ],
@@ -240,19 +241,15 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyStateView(
-                      title: _searchController.text.trim().isEmpty
-                          ? 'No cards yet'
-                          : 'No matching cards',
-                      message: _searchController.text.trim().isEmpty
-                          ? 'Add a question and answer to start this deck.'
-                          : 'Try a different search, or clear the filter.',
+                      title: searching ? 'No matching cards' : 'No cards yet',
+                      message: searching
+                          ? 'Try a different search, or clear the filter.'
+                          : 'Add a question and answer to start this deck.',
                       icon: Icons.style_outlined,
-                      actionLabel: _searchController.text.trim().isEmpty
-                          ? 'Add card'
-                          : null,
-                      onAction: _searchController.text.trim().isEmpty
-                          ? () => context.push(AppRoutes.cardNew(deck.id))
-                          : null,
+                      actionLabel: searching ? null : 'Add card',
+                      onAction: searching
+                          ? null
+                          : () => context.push(AppRoutes.cardNew(deck.id)),
                     ),
                   ),
                 ],
@@ -262,11 +259,10 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                       AppSpacing.md,
                       0,
                       AppSpacing.md,
-                      96,
+                      AppSpacing.xl,
                     ),
                     sliver: SliverList.separated(
-                      itemCount:
-                          value.cards.length + (value.hasMore ? 1 : 0),
+                      itemCount: value.cards.length + (value.hasMore ? 1 : 0),
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (context, index) {
@@ -280,9 +276,8 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                                   ? null
                                   : () => ref
                                         .read(
-                                          deckCardsControllerProvider(
-                                            deck.id,
-                                          ).notifier,
+                                          deckCardsControllerProvider(deck.id)
+                                              .notifier,
                                         )
                                         .loadMore(),
                               child: Text(
@@ -294,8 +289,10 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                           );
                         }
                         return _CardTile(
+                          key: ValueKey(value.cards[index].id),
                           deckId: deck.id,
                           card: value.cards[index],
+                          now: now,
                         );
                       },
                     ),
@@ -331,62 +328,132 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     }
   }
 }
 
 class _CardTile extends ConsumerWidget {
-  const _CardTile({required this.deckId, required this.card});
+  const _CardTile({
+    required this.deckId,
+    required this.card,
+    required this.now,
+    super.key,
+  });
 
   final String deckId;
   final Flashcard card;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final meta = <String>[
-      if (card.difficulty != null) card.difficulty!.name,
-      if (card.tags.isNotEmpty) card.tags.join(', '),
-    ].join(' · ');
-    return Card(
-      child: ListTile(
-        title: Text(card.question, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              card.answer,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (meta.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(meta, style: theme.textTheme.labelMedium),
-            ],
-          ],
-        ),
-        isThreeLine: true,
-        trailing: PopupMenuButton<_CardAction>(
-          tooltip: 'Card actions',
-          onSelected: (action) => _handle(context, ref, action),
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: _CardAction.edit, child: Text('Edit')),
-            PopupMenuItem(
-              value: _CardAction.duplicate,
-              child: Text('Duplicate'),
-            ),
-            PopupMenuItem(value: _CardAction.delete, child: Text('Delete')),
-          ],
-        ),
-        onTap: () => context.push(AppRoutes.cardEdit(deckId, card.id)),
+    final colors = FlashhhColors.of(context);
+    final status = _status(colors);
+    final typeLabel = switch (card.cardType) {
+      FlashcardCardType.basic => null,
+      FlashcardCardType.cloze => 'Cloze',
+      FlashcardCardType.reverse => 'Reverse',
+    };
+    final question = card.cardType == FlashcardCardType.cloze
+        ? ClozeParser.prompt(card.question)
+        : card.question;
+    final answer = card.cardType == FlashcardCardType.cloze
+        ? ClozeParser.expectedAnswer(card.question)
+        : card.answer;
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.borderLg,
+        side: BorderSide(color: colors.hairline),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(AppRoutes.cardEdit(deckId, card.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.smd,
+            AppSpacing.xs,
+            AppSpacing.smd,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      question,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      answer,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        _Badge(label: status.$1, color: status.$2),
+                        if (typeLabel != null)
+                          _Badge(label: typeLabel, color: colors.textMuted),
+                        if (card.difficulty != null)
+                          _Badge(
+                            label: card.difficulty!.name,
+                            color: colors.textMuted,
+                          ),
+                        for (final tag in card.tags.take(3))
+                          _Badge(label: tag, color: colors.textMuted),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<_CardAction>(
+                tooltip: 'Card actions',
+                icon: Icon(Icons.more_vert_rounded, color: colors.textMuted),
+                onSelected: (action) => _handle(context, ref, action),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: _CardAction.edit, child: Text('Edit')),
+                  PopupMenuItem(
+                    value: _CardAction.duplicate,
+                    child: Text('Duplicate'),
+                  ),
+                  PopupMenuItem(
+                    value: _CardAction.delete,
+                    child: Text('Delete'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Schedule state straight from the card's own fields.
+  (String, Color) _status(FlashhhColors colors) {
+    final next = card.nextReviewAt;
+    if (card.reviewCount == 0 && card.lastReviewedAt == null) {
+      return ('New', colors.easy);
+    }
+    if (next == null || !next.isAfter(now)) {
+      return ('Due', colors.good);
+    }
+    final days = (next.difference(now).inHours / 24).ceil();
+    return (
+      days <= 1 ? 'Due tomorrow' : 'Due in ${IntervalPreview.shortLabel(days)}',
+      colors.textMuted,
     );
   }
 
@@ -398,23 +465,21 @@ class _CardTile extends ConsumerWidget {
     final cards = ref.read(deckCardsControllerProvider(deckId).notifier);
     switch (action) {
       case _CardAction.edit:
-        context.push(AppRoutes.cardEdit(deckId, card.id));
+        unawaited(context.push(AppRoutes.cardEdit(deckId, card.id)));
       case _CardAction.duplicate:
         try {
           await cards.duplicateCard(card.id);
           if (!context.mounted) {
             return;
           }
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Card duplicated.')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Card duplicated.')));
         } on AppException catch (error) {
           if (!context.mounted) {
             return;
           }
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
         }
       case _CardAction.delete:
         final confirmed = await showConfirmDialog(
@@ -433,12 +498,174 @@ class _CardTile extends ConsumerWidget {
           if (!context.mounted) {
             return;
           }
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
         }
     }
   }
 }
 
 enum _CardAction { edit, duplicate, delete }
+
+/// Study entry points. One primary action, three secondary modes; on wide
+/// layouts they share a row so the card list starts higher.
+class _StudyActions extends StatelessWidget {
+  const _StudyActions({required this.deckId});
+
+  final String deckId;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FlashhhColors.of(context);
+    final study = FilledButton.icon(
+      onPressed: () => context.push(AppRoutes.studyDeck(deckId)),
+      icon: const Icon(Icons.play_arrow_rounded),
+      label: const Text('Study deck'),
+    );
+    final modes = [
+      _ModeTile(
+        icon: Icons.bolt_rounded,
+        color: colors.hard,
+        label: 'Cram deck',
+        hint: 'Every card, schedule unchanged',
+        onPressed: () => context.push(
+          AppRoutes.studyPath(deckId: deckId, mode: StudySessionMode.cram),
+        ),
+      ),
+      _ModeTile(
+        icon: Icons.keyboard_alt_outlined,
+        color: colors.good,
+        label: 'Typed study',
+        hint: 'Type your answer before you reveal',
+        onPressed: () => context.push(
+          AppRoutes.studyPath(deckId: deckId, typedAnswer: true),
+        ),
+      ),
+      _ModeTile(
+        icon: Icons.timer_outlined,
+        color: colors.easy,
+        label: 'Quiz this deck',
+        hint: 'Practice test, kept separate from review',
+        onPressed: () => context.push(AppRoutes.quizDeck(deckId)),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final modeRow = <Widget>[
+          for (var i = 0; i < modes.length; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpacing.sm),
+            Expanded(child: modes[i]),
+          ],
+        ];
+        if (constraints.maxWidth >= 640) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: study),
+                const SizedBox(width: AppSpacing.sm),
+                ...modeRow,
+              ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            study,
+            const SizedBox(height: AppSpacing.sm),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: modeRow,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.hint,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String hint;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
+    return Tooltip(
+      message: hint,
+      excludeFromSemantics: true,
+      child: Pressable(
+        onPressed: onPressed,
+        semanticLabel: '$label. $hint',
+        excludeChildSemantics: true,
+        borderRadius: AppRadius.borderMd,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.smd,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: AppRadius.borderMd,
+            border: Border.all(color: colors.hairline),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: AppRadius.borderPill,
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}

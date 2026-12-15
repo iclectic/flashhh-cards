@@ -7,11 +7,9 @@ import '../domain/sync_models.dart';
 import '../domain/sync_transport.dart';
 
 final class HttpSyncTransport implements SyncTransport {
-  HttpSyncTransport({
-    required ApiClient api,
-    required AppLogger logger,
-  }) : _api = api,
-       _logger = logger;
+  HttpSyncTransport({required ApiClient api, required AppLogger logger})
+    : _api = api,
+      _logger = logger;
 
   final ApiClient _api;
   final AppLogger _logger;
@@ -55,9 +53,7 @@ final class HttpSyncTransport implements SyncTransport {
   }) async {
     final response = await _api.getJson(
       'v1/sync/pull',
-      query: {
-        if (since != null) 'since': since.toUtc().toIso8601String(),
-      },
+      query: {if (since != null) 'since': since.toUtc().toIso8601String()},
       headers: _authHeaders(accessToken, userId),
     );
     final rawEntries = response['entries'];

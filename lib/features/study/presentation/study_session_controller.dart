@@ -59,9 +59,7 @@ final class StudySessionState {
       revealed: revealed ?? this.revealed,
       finished: finished ?? this.finished,
       args: args ?? this.args,
-      cardShownAt: clearCardShownAt
-          ? null
-          : (cardShownAt ?? this.cardShownAt),
+      cardShownAt: clearCardShownAt ? null : (cardShownAt ?? this.cardShownAt),
       typedDraft: typedDraft ?? this.typedDraft,
       typedMatch: clearTypedMatch ? null : (typedMatch ?? this.typedMatch),
     );
@@ -73,11 +71,18 @@ final studySessionControllerProvider = AsyncNotifierProvider.autoDispose
       StudySessionController.new,
     );
 
-final class StudySessionController
-    extends AsyncNotifier<StudySessionState> {
+final class StudySessionController extends AsyncNotifier<StudySessionState> {
   StudySessionController(this.args);
 
   final StudySessionArgs args;
+
+  /// True while a grade is being written. Rapid taps, a drag commit racing
+  /// a button tap, or a key repeat must never record two reviews for one
+  /// card or skip a card, so a second grade is ignored until the first has
+  /// advanced the queue.
+  var _grading = false;
+
+  bool get isGrading => _grading;
 
   @override
   Future<StudySessionState> build() async {
@@ -155,6 +160,9 @@ final class StudySessionController
   }
 
   Future<void> grade(RecallGrade grade) async {
+    if (_grading) {
+      return;
+    }
     final current = state.asData?.value;
     final card = current?.currentCard;
     if (current == null || card == null || current.finished) {
@@ -165,7 +173,19 @@ final class StudySessionController
         message: 'Reveal the answer before grading.',
       );
     }
+    _grading = true;
+    try {
+      await _record(current, card, grade);
+    } finally {
+      _grading = false;
+    }
+  }
 
+  Future<void> _record(
+    StudySessionState current,
+    Flashcard card,
+    RecallGrade grade,
+  ) async {
     final shownAt = current.cardShownAt;
     final now = ref.read(clockProvider).now();
     final elapsed = shownAt == null

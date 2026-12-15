@@ -8,7 +8,9 @@ import '../../sync/domain/sync_worker.dart';
 import '../domain/user_account.dart';
 
 final accountControllerProvider =
-    AsyncNotifierProvider<AccountController, UserAccount>(AccountController.new);
+    AsyncNotifierProvider<AccountController, UserAccount>(
+      AccountController.new,
+    );
 
 final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
   final outbox = ref.watch(syncOutboxRepositoryProvider);

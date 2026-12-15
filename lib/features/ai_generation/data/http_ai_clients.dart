@@ -33,10 +33,7 @@ final class HttpDocumentTextExtractor
     try {
       final form = FormData.fromMap({
         'documentImportId': request.documentImportId,
-        'file': MultipartFile.fromBytes(
-          pdfBytes,
-          filename: request.fileName,
-        ),
+        'file': MultipartFile.fromBytes(pdfBytes, filename: request.fileName),
       });
       final response = await _dio.post<Object>(
         'v1/documents/extract',
@@ -89,9 +86,7 @@ final class HttpDocumentTextExtractor
       rethrow;
     } catch (error, stackTrace) {
       _logger.error('extract unexpected', error: error, stackTrace: stackTrace);
-      throw const DocumentException(
-        message: 'The document could not be read.',
-      );
+      throw const DocumentException(message: 'The document could not be read.');
     }
   }
 

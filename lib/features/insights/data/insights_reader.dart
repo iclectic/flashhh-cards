@@ -42,10 +42,9 @@ final class InsightsReader {
         )..where((deck) => deck.deletedAt.isNull())).get();
         final deckNames = {for (final deck in decks) deck.id: deck.name};
 
-        final livingCards =
-            await (_database.select(_database.flashcards)
-                  ..where((card) => card.deletedAt.isNull()))
-                .get();
+        final livingCards = await (_database.select(
+          _database.flashcards,
+        )..where((card) => card.deletedAt.isNull())).get();
         final livingCardIds = {for (final card in livingCards) card.id};
         final cardById = {for (final card in livingCards) card.id: card};
 
@@ -56,8 +55,7 @@ final class InsightsReader {
           }
         }
 
-        final tags =
-            await (_database.select(_database.flashcardTags)).get();
+        final tags = await (_database.select(_database.flashcardTags)).get();
         final tagsByCard = <String, List<String>>{};
         for (final row in tags) {
           if (!livingCardIds.contains(row.cardId)) {
@@ -67,8 +65,8 @@ final class InsightsReader {
         }
 
         final reviews = await (_database.select(_database.reviewResults)).get();
-        final quizAnswers =
-            await (_database.select(_database.quizAnswers)).get();
+        final quizAnswers = await (_database.select(_database.quizAnswers))
+            .get();
 
         final tagAttempts = <String, _Tally>{};
         final cardAttempts = <String, _Tally>{};
@@ -283,6 +281,5 @@ final class _Tally {
   int attempts = 0;
   int misses = 0;
 
-  double get accuracy =>
-      attempts == 0 ? 0 : (attempts - misses) / attempts;
+  double get accuracy => attempts == 0 ? 0 : (attempts - misses) / attempts;
 }

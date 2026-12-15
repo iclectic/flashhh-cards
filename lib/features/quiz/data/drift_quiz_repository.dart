@@ -133,10 +133,9 @@ final class DriftQuizRepository implements QuizRepository {
       logger: _logger,
       message: 'That quiz could not be loaded.',
       action: () async {
-        final row =
-            await (_database.select(_database.quizAttempts)
-                  ..where((attempt) => attempt.id.equals(id)))
-                .getSingleOrNull();
+        final row = await (_database.select(
+          _database.quizAttempts,
+        )..where((attempt) => attempt.id.equals(id))).getSingleOrNull();
         return row == null ? null : _mapAttempt(row);
       },
     );
@@ -153,12 +152,13 @@ final class DriftQuizRepository implements QuizRepository {
       logger: _logger,
       message: 'The answer could not be saved.',
       action: () async {
-        final attempt =
-            await (_database.select(_database.quizAttempts)
-                  ..where((row) => row.id.equals(attemptId)))
-                .getSingleOrNull();
+        final attempt = await (_database.select(
+          _database.quizAttempts,
+        )..where((row) => row.id.equals(attemptId))).getSingleOrNull();
         if (attempt == null) {
-          throw const ValidationException(message: 'That quiz no longer exists.');
+          throw const ValidationException(
+            message: 'That quiz no longer exists.',
+          );
         }
         if (attempt.completedAt != null) {
           throw const ValidationException(
@@ -231,26 +231,24 @@ final class DriftQuizRepository implements QuizRepository {
       logger: _logger,
       message: 'The quiz could not be finished.',
       action: () async {
-        final existing =
-            await (_database.select(_database.quizAttempts)
-                  ..where((row) => row.id.equals(attemptId)))
-                .getSingleOrNull();
+        final existing = await (_database.select(
+          _database.quizAttempts,
+        )..where((row) => row.id.equals(attemptId))).getSingleOrNull();
         if (existing == null) {
-          throw const ValidationException(message: 'That quiz no longer exists.');
+          throw const ValidationException(
+            message: 'That quiz no longer exists.',
+          );
         }
         if (existing.completedAt != null) {
           return _mapAttempt(existing);
         }
         final now = _clock.now();
-        await (_database.update(
+        await (_database.update(_database.quizAttempts)
+              ..where((row) => row.id.equals(attemptId)))
+            .write(QuizAttemptsCompanion(completedAt: Value(now)));
+        final updated = await (_database.select(
           _database.quizAttempts,
-        )..where((row) => row.id.equals(attemptId))).write(
-          QuizAttemptsCompanion(completedAt: Value(now)),
-        );
-        final updated =
-            await (_database.select(_database.quizAttempts)
-                  ..where((row) => row.id.equals(attemptId)))
-                .getSingle();
+        )..where((row) => row.id.equals(attemptId))).getSingle();
         return _mapAttempt(updated);
       },
     );
@@ -262,12 +260,13 @@ final class DriftQuizRepository implements QuizRepository {
       logger: _logger,
       message: 'Quiz results could not be loaded.',
       action: () async {
-        final attempt =
-            await (_database.select(_database.quizAttempts)
-                  ..where((row) => row.id.equals(attemptId)))
-                .getSingleOrNull();
+        final attempt = await (_database.select(
+          _database.quizAttempts,
+        )..where((row) => row.id.equals(attemptId))).getSingleOrNull();
         if (attempt == null) {
-          throw const ValidationException(message: 'That quiz no longer exists.');
+          throw const ValidationException(
+            message: 'That quiz no longer exists.',
+          );
         }
         final answers =
             await (_database.select(_database.quizAnswers)
@@ -277,10 +276,9 @@ final class DriftQuizRepository implements QuizRepository {
         String? deckName;
         final deckId = attempt.deckId;
         if (deckId != null) {
-          final deck =
-              await (_database.select(_database.decks)
-                    ..where((row) => row.id.equals(deckId)))
-                  .getSingleOrNull();
+          final deck = await (_database.select(
+            _database.decks,
+          )..where((row) => row.id.equals(deckId))).getSingleOrNull();
           deckName = deck?.name;
         }
         return QuizAttemptSummary(

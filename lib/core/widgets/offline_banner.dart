@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../networking/connectivity_status.dart';
 
@@ -26,11 +27,18 @@ class OfflineBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
+    // Being offline is a normal state for a local-first app, so this reads
+    // as information (warm tint), not as an error.
     return Semantics(
       liveRegion: true,
       label: message,
+      excludeSemantics: true,
       child: Material(
-        color: theme.colorScheme.errorContainer,
+        color: Color.alphaBlend(
+          colors.spark.withValues(alpha: 0.14),
+          colors.surface,
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -40,14 +48,15 @@ class OfflineBanner extends ConsumerWidget {
             children: [
               Icon(
                 Icons.wifi_off_outlined,
-                color: theme.colorScheme.onErrorContainer,
+                size: 20,
+                color: colors.textPrimary,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   message,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onErrorContainer,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ),

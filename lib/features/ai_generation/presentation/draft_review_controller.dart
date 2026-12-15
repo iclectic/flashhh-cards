@@ -12,18 +12,55 @@ import '../domain/ai_models.dart';
 import '../domain/generation_pipeline.dart';
 import 'document_import_controller.dart';
 
+/// Pipeline stages reached so far for one import, in order. Written by the
+/// draft controller as the pipeline reports them; read by the progress view.
+final generationProgressProvider = NotifierProvider.autoDispose
+    .family<GenerationProgress, List<GenerationStage>, String>(
+      GenerationProgress.new,
+    );
+
+final class GenerationProgress extends Notifier<List<GenerationStage>> {
+  GenerationProgress(this.importId);
+
+  final String importId;
+
+  @override
+  List<GenerationStage> build() => const [];
+
+  void reach(GenerationStage stage) {
+    if (!state.contains(stage)) {
+      state = [...state, stage];
+    }
+  }
+}
+
 final class DraftReviewState {
   const DraftReviewState({
     required this.document,
     required this.drafts,
     required this.rejectedCount,
     required this.selectedDeckId,
+    this.stages = const [],
+    this.generatedCount,
+    this.onDeviceOnly = false,
   });
 
   final DocumentImport document;
   final List<GeneratedFlashcardDraft> drafts;
   final int rejectedCount;
   final String? selectedDeckId;
+
+  /// Stages the pipeline reported while producing these drafts.
+  final List<GenerationStage> stages;
+
+  /// Drafts that passed validation before any were edited or removed.
+  final int? generatedCount;
+
+  /// No remote generator is configured; drafting always runs locally.
+  final bool onDeviceOnly;
+
+  bool get draftedOnDevice =>
+      onDeviceOnly || stages.contains(GenerationStage.fallingBackOnDevice);
 
   DraftReviewState copyWith({
     DocumentImport? document,
@@ -39,6 +76,9 @@ final class DraftReviewState {
       selectedDeckId: clearDeck
           ? null
           : (selectedDeckId ?? this.selectedDeckId),
+      stages: stages,
+      generatedCount: generatedCount,
+      onDeviceOnly: onDeviceOnly,
     );
   }
 }
@@ -93,9 +133,7 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
     final store = ref.watch(documentImportStoreProvider);
     final document = await store.findById(args.documentImportId);
     if (document == null) {
-      throw const ValidationException(
-        message: 'That import no longer exists.',
-      );
+      throw const ValidationException(message: 'That import no longer exists.');
     }
 
     await store.updateStatus(
@@ -103,8 +141,16 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
       status: DocumentImportStatus.generating,
     );
     unawaited(
-      ref.read(analyticsClientProvider).track(AnalyticsEvent.aiGenerationStarted),
+      ref
+          .read(analyticsClientProvider)
+          .track(AnalyticsEvent.aiGenerationStarted),
     );
+
+    final reached = <GenerationStage>[];
+    void onStage(GenerationStage stage) {
+      reached.add(stage);
+      ref.read(generationProgressProvider(document.id).notifier).reach(stage);
+    }
 
     try {
       final pipeline = ref.read(generationPipelineProvider);
@@ -115,8 +161,9 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
               desiredCount: args.desiredCount,
               difficulty: args.difficulty,
               questionStyle: args.questionStyle,
+              onStage: onStage,
             )
-          : await _generateForDocument(pipeline, document);
+          : await _generateForDocument(pipeline, document, onStage);
 
       final ready = await store.updateStatus(
         id: document.id,
@@ -144,6 +191,9 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
         drafts: result.accepted,
         rejectedCount: result.rejectedCount,
         selectedDeckId: deckId,
+        stages: List.unmodifiable(reached),
+        generatedCount: result.accepted.length,
+        onDeviceOnly: pipeline.generatesOnDevice,
       );
     } catch (error) {
       await store.updateStatus(
@@ -152,7 +202,9 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
         errorMessage: failureFor(error).message,
       );
       unawaited(
-        ref.read(analyticsClientProvider).track(AnalyticsEvent.aiGenerationFailed),
+        ref
+            .read(analyticsClientProvider)
+            .track(AnalyticsEvent.aiGenerationFailed),
       );
       rethrow;
     }
@@ -161,9 +213,12 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
   Future<GeneratedFlashcardValidationResult> _generateForDocument(
     GenerationPipeline pipeline,
     DocumentImport document,
+    GenerationStageListener onStage,
   ) async {
     if (document.fileName.toLowerCase().endsWith('.txt')) {
-      final bytes = ref.read(pendingDocumentBytesStoreProvider).peek(document.id);
+      final bytes = ref
+          .read(pendingDocumentBytesStoreProvider)
+          .peek(document.id);
       if (bytes == null) {
         throw const DocumentException(
           message: 'Those notes are no longer available. Paste them again.',
@@ -175,6 +230,7 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
         desiredCount: args.desiredCount,
         difficulty: args.difficulty,
         questionStyle: args.questionStyle,
+        onStage: onStage,
       );
     }
     return pipeline.generateFromImport(
@@ -182,6 +238,7 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
       desiredCount: args.desiredCount,
       difficulty: args.difficulty,
       questionStyle: args.questionStyle,
+      onStage: onStage,
     );
   }
 

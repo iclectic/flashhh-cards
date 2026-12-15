@@ -87,10 +87,10 @@ final class ConfiguredSocialIdentityGateway implements SocialIdentityGateway {
           AppleIDAuthorizationScopes.fullName,
         ],
       );
-      final parts = [
-        credential.givenName,
-        credential.familyName,
-      ].whereType<String>().map((part) => part.trim()).where((part) => part.isNotEmpty);
+      final parts = [credential.givenName, credential.familyName]
+          .whereType<String>()
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty);
       final composed = parts.join(' ');
       final email = credential.email?.trim();
       final displayName = composed.isNotEmpty

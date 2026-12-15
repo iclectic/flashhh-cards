@@ -18,11 +18,7 @@ Future<void> main() async {
     logger: logger,
   );
   FlutterError.onError = (details) {
-    crashReporter.recordError(
-      details.exception,
-      details.stack,
-      fatal: true,
-    );
+    crashReporter.recordError(details.exception, details.stack, fatal: true);
     if (!kReleaseMode) {
       FlutterError.presentError(details);
     }

@@ -27,7 +27,9 @@ void main() {
   });
 
   test('chunkNotes splits paragraphs into sections', () {
-    final sections = chunkNotes('Alpha paragraph.\n\nBeta paragraph with more text.');
+    final sections = chunkNotes(
+      'Alpha paragraph.\n\nBeta paragraph with more text.',
+    );
     expect(sections.length, greaterThanOrEqualTo(1));
     expect(sections.first.reference, 'section-1');
   });

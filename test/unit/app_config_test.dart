@@ -68,10 +68,7 @@ void main() {
       maxGeneratedCards: 10,
       crashIngestUrl: 'https://api.flashhh.app/v1/diagnostics/crash',
     );
-    expect(
-      withIngest.crashIngestUrl?.path,
-      '/v1/diagnostics/crash',
-    );
+    expect(withIngest.crashIngestUrl?.path, '/v1/diagnostics/crash');
 
     final without = AppConfig.parse(
       environmentName: 'production',
@@ -99,7 +96,8 @@ void main() {
       apiBaseUrl: 'http://127.0.0.1:8080',
       maxUploadBytes: 1024,
       maxGeneratedCards: 10,
-      privacyPolicyUrl: 'https://iclectic.github.io/flashhh-cards/store/privacy-policy.html',
+      privacyPolicyUrl:
+          'https://iclectic.github.io/flashhh-cards/store/privacy-policy.html',
       googleSignInClientId: 'client.apps.googleusercontent.com',
       appleSignInEnabled: true,
       cloudSyncEnabled: false,

@@ -18,9 +18,7 @@ abstract final class AccountValidator {
       );
     }
     if (!_emailPattern.hasMatch(normalized)) {
-      throw const ValidationException(
-        message: 'Enter a valid email address.',
-      );
+      throw const ValidationException(message: 'Enter a valid email address.');
     }
     return normalized;
   }

@@ -39,11 +39,7 @@ void main() {
     );
     for (var i = 0; i < FieldLimits.pageSize + 3; i++) {
       await cards.create(
-        NewFlashcard(
-          deckId: deck.id,
-          question: 'Q$i',
-          answer: 'A$i',
-        ),
+        NewFlashcard(deckId: deck.id, question: 'Q$i', answer: 'A$i'),
       );
     }
 
