@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/dependencies.dart';
 import '../../../core/widgets/error_state_view.dart';
-import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/deck_stack.dart';
 
 class SplashPage extends ConsumerWidget {
   const SplashPage({super.key});
@@ -19,6 +19,11 @@ class SplashPage extends ConsumerWidget {
         ),
       );
     }
-    return const Scaffold(body: LoadingView(label: 'Loading Flashhh'));
+    return Scaffold(
+      body: Semantics(
+        label: 'Loading Flashhh',
+        child: const Center(child: FlashMark(size: 64)),
+      ),
+    );
   }
 }

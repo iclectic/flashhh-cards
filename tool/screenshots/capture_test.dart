@@ -321,6 +321,10 @@ void main() {
     FocusManager.instance.highlightStrategy =
         FocusHighlightStrategy.alwaysTouch;
   });
+  // flutter_test replaces elevation shadows with black outlines; render
+  // the real ones so captures match a device.
+  setUp(() => debugDisableShadows = false);
+  tearDown(() => debugDisableShadows = true);
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     final suffix = mode == ThemeMode.dark ? '-dark' : '';

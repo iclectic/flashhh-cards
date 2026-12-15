@@ -102,13 +102,16 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
         final available = constraints.maxWidth - labelWidth;
         final cell = ((available - gap * (weeks - 1)) / weeks).clamp(
           10.0,
-          30.0,
+          widget.compact ? 30.0 : 40.0,
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: widget.compact
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
               children: [
                 if (!widget.compact)
                   SizedBox(
