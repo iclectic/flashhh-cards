@@ -4,18 +4,21 @@ import 'package:flashhh_cards/app/theme/app_theme.dart';
 import 'package:flashhh_cards/core/analytics/analytics_client.dart';
 import 'package:flashhh_cards/core/storage/database/app_database.dart';
 import 'package:flashhh_cards/core/storage/preferences/preferences_repository.dart';
+import 'package:flashhh_cards/features/ai_generation/domain/heuristic_flashcard_generator.dart';
 import 'package:flashhh_cards/features/authentication/data/local_account_seeder.dart';
 import 'package:flashhh_cards/features/decks/data/drift_deck_repository.dart';
 import 'package:flashhh_cards/features/flashcards/data/drift_flashcard_repository.dart';
 import 'package:flashhh_cards/features/flashcards/domain/flashcard.dart';
 import 'package:flashhh_cards/features/insights/domain/insight_models.dart';
 import 'package:flashhh_cards/features/insights/presentation/widgets/activity_heatmap.dart';
+import 'package:flashhh_cards/features/insights/presentation/widgets/retention_chart.dart';
 import 'package:flashhh_cards/features/study/domain/study_models.dart';
 import 'package:flashhh_cards/features/study/presentation/study_session_controller.dart';
 import 'package:flashhh_cards/features/study/presentation/widgets/study_card_stage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes.dart';
@@ -29,7 +32,10 @@ const _cards = [
 ];
 
 /// Seeds a guest with one deck of four new (due) cards and opens the app.
-Future<AppDatabase> _launch(WidgetTester tester) async {
+Future<AppDatabase> _launch(
+  WidgetTester tester, {
+  List<Override> overrides = const [],
+}) async {
   final database = widgetMemoryDatabase();
   addTearDown(database.close);
   final clock = FakeClock(DateTime.utc(2026, 6, 15, 12));
@@ -71,6 +77,7 @@ Future<AppDatabase> _launch(WidgetTester tester) async {
         clockProvider.overrideWithValue(clock),
         idGeneratorProvider.overrideWithValue(ids),
         analyticsClientProvider.overrideWithValue(const NoOpAnalyticsClient()),
+        ...overrides,
       ],
       child: const FlashhhApp(),
     ),
@@ -308,6 +315,53 @@ void main() {
     });
   });
 
+  testWidgets('generated drafts show real stages and are not saved until '
+      'approved', (tester) async {
+    final heuristic = HeuristicAiFlashcardGenerator(maxCards: 8);
+    final database = await _launch(
+      tester,
+      overrides: [
+        aiFlashcardGeneratorProvider.overrideWithValue(heuristic),
+        heuristicAiFlashcardGeneratorProvider.overrideWithValue(heuristic),
+      ],
+    );
+    Future<int> cardCount() async => (await tester.runAsync(
+      () => database.select(database.flashcards).get(),
+    ))!.length;
+    final before = await cardCount();
+
+    await pumpUntilFound(tester, find.byTooltip('Import PDF'));
+    await tester.tap(find.byTooltip('Import PDF'));
+    await pumpUntilFound(
+      tester,
+      find.widgetWithText(TextButton, 'Paste notes'),
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Paste notes'));
+    await pumpUntilFound(
+      tester,
+      find.widgetWithText(FilledButton, 'Generate drafts'),
+    );
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Caching');
+    await tester.enterText(
+      fields.at(1),
+      'Caching stores expensive results for reuse. '
+      'A cache hit returns a stored value without recomputation. '
+      'A cache miss loads data from the source of truth. '
+      'TTL policies expire entries after a fixed duration.',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Generate drafts'));
+    await pumpUntilFound(tester, find.text('Review drafts'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('written on this device'), findsOneWidget);
+    expect(find.text('Nothing is saved until you approve'), findsOneWidget);
+    expect(find.text('On-device draft'), findsWidgets);
+    expect(find.textContaining('%'), findsNothing);
+    expect(await cardCount(), before);
+    await _finish(tester);
+  });
+
   testWidgets('heatmap cells announce their date and counts', (tester) async {
     final semantics = tester.ensureSemantics();
     final start = DateTime(2026, 6, 1);
@@ -333,6 +387,56 @@ void main() {
       find.bySemanticsLabel(RegExp(r'4 Jun.*6 reviews.*2 quiz answers')),
       findsOneWidget,
     );
+    semantics.dispose();
+  });
+
+  testWidgets('retention chart plots only days with graded answers', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final start = DateTime(2026, 6, 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: RetentionChart(
+            points: [
+              RetentionPoint(
+                day: start,
+                attempts: 5,
+                successes: 4,
+                accuracy: 0.8,
+              ),
+              RetentionPoint(
+                day: start.add(const Duration(days: 1)),
+                attempts: 0,
+                successes: 0,
+                accuracy: 0,
+              ),
+              RetentionPoint(
+                day: start.add(const Duration(days: 2)),
+                attempts: 2,
+                successes: 1,
+                accuracy: 0.5,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Headline is the pooled figure, not an average of daily percentages.
+    expect(find.text('71%'), findsOneWidget);
+    expect(find.text('recalled · 5 of 7 graded'), findsOneWidget);
+    expect(find.bySemanticsLabel('2 Jun · no graded answers'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 Jun · 80% · 4 of 5'), findsOneWidget);
+
+    await tester.tap(find.text('Show as list'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 of 5'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
+    expect(find.text('0 of 0'), findsNothing);
     semantics.dispose();
   });
 

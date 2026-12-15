@@ -3,15 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_radius.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_typography.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/widgets/deck_stack.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/error_state_view.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../domain/insight_models.dart';
 import 'insights_controller.dart';
+import 'widgets/activity_heatmap.dart';
+import 'widgets/retention_chart.dart';
 
 class InsightsPage extends ConsumerWidget {
   const InsightsPage({super.key});
@@ -41,24 +48,32 @@ class _InsightsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
+    final activeDays = snapshot.calendar
+        .where((day) => day.reviewCount + day.quizAnswerCount > 0)
+        .length;
     return RefreshIndicator(
       onRefresh: () => ref.read(insightsControllerProvider.notifier).refresh(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xxl,
+        ),
         children: [
           ResponsiveContent(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('What to study next', style: theme.textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Based on due cards, recent misses, and quiz results on this '
-                  'device.',
-                  style: theme.textTheme.bodyMedium,
+                const SectionHeader(
+                  title: 'What to study next',
+                  subtitle:
+                      'Based on due cards, recent misses, and quiz results on '
+                      'this device.',
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.smd),
                 if (snapshot.nextActions.isEmpty)
                   const EmptyStateView(
                     title: 'Nothing queued',
@@ -71,72 +86,243 @@ class _InsightsBody extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.sm),
                   ],
                 const SizedBox(height: AppSpacing.lg),
-                Text('Study calendar', style: theme.textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Last ${snapshot.calendar.length} days · streak ${snapshot.streak}',
-                  style: theme.textTheme.bodyMedium,
+                _Panel(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'Study calendar',
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                        ),
+                        _StreakChip(streak: snapshot.streak),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Last ${snapshot.calendar.length} days · '
+                      '$activeDays active',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    ActivityHeatmap(days: snapshot.calendar),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                _CalendarStrip(days: snapshot.calendar),
-                const SizedBox(height: AppSpacing.xl),
-                Text('Retention', style: theme.textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Daily accuracy from reviews (Good/Easy) and correct quiz '
-                  'answers.',
-                  style: theme.textTheme.bodyMedium,
+                const SizedBox(height: AppSpacing.smd),
+                _Panel(
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Retention',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Share of reviews graded Good or Easy, plus correct quiz '
+                      'answers, per day.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    RetentionChart(points: snapshot.retention),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                _RetentionBars(points: snapshot.retention),
                 const SizedBox(height: AppSpacing.xl),
-                Text('Weak tags', style: theme.textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.sm),
+                const SectionHeader(
+                  title: 'Weak tags',
+                  subtitle: 'Topics with the most misses, by accuracy.',
+                ),
+                const SizedBox(height: AppSpacing.smd),
                 if (snapshot.weakTags.isEmpty)
                   Text(
                     'No tagged misses yet. Add tags on cards to see weak topics.',
                     style: theme.textTheme.bodyMedium,
                   )
                 else
-                  for (final tag in snapshot.weakTags)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.label_outline),
-                      title: Text(tag.tag),
-                      subtitle: Text(
-                        '${tag.misses} misses · ${(tag.accuracy * 100).round()}% accuracy',
-                      ),
-                      trailing: Text('${tag.attempts}'),
-                    ),
+                  _Panel(
+                    children: [
+                      for (var i = 0; i < snapshot.weakTags.length; i++) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.md),
+                        _WeakTagRow(tag: snapshot.weakTags[i]),
+                      ],
+                    ],
+                  ),
                 const SizedBox(height: AppSpacing.xl),
-                Text('Weak cards', style: theme.textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.sm),
+                const SectionHeader(title: 'Weak cards'),
+                const SizedBox(height: AppSpacing.smd),
                 if (snapshot.weakCards.isEmpty)
                   Text(
                     'No recent misses. Keep studying to surface hard cards.',
                     style: theme.textTheme.bodyMedium,
                   )
                 else
-                  for (final card in snapshot.weakCards)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.warning_amber_outlined),
-                      title: Text(
-                        card.prompt,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        '${card.deckName} · ${card.misses} misses',
-                      ),
-                      onTap: () => context.push(AppRoutes.deck(card.deckId)),
+                  Material(
+                    color: colors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderLg,
+                      side: BorderSide(color: colors.hairline),
                     ),
-                const SizedBox(height: AppSpacing.xxl),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < snapshot.weakCards.length; i++) ...[
+                          if (i > 0) Divider(height: 1, color: colors.hairline),
+                          _WeakCardTile(card: snapshot.weakCards[i]),
+                        ],
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FlashhhColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: colors.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _StreakChip extends StatelessWidget {
+  const _StreakChip({required this.streak});
+
+  final int streak;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
+    final active = streak > 0;
+    return Semantics(
+      label: '$streak day streak',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: (active ? colors.spark : colors.textMuted).withValues(
+            alpha: 0.12,
+          ),
+          borderRadius: AppRadius.borderPill,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.local_fire_department_rounded,
+              size: 16,
+              color: active ? colors.spark : colors.textMuted,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              streak == 1 ? '1 day' : '$streak days',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.textPrimary,
+                fontFeatures: AppTypography.tabular,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Accuracy as a single-hue bar on a 0–100% track; the text says the same
+/// thing so colour and length are never the only carriers.
+class _WeakTagRow extends StatelessWidget {
+  const _WeakTagRow({required this.tag});
+
+  final WeakTagInsight tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
+    final percent = (tag.accuracy * 100).round();
+    return Semantics(
+      label:
+          '${tag.tag}: $percent percent accuracy, ${tag.misses} misses in '
+          '${tag.attempts} attempts',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(tag.tag, style: theme.textTheme.titleSmall)),
+              Text(
+                '$percent%',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontFeatures: AppTypography.tabular,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SmoothProgressBar(
+            value: tag.accuracy,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${tag.misses} misses · ${tag.attempts} attempts',
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeakCardTile extends StatelessWidget {
+  const _WeakCardTile({required this.card});
+
+  final WeakCardInsight card;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FlashhhColors.of(context);
+    final hue = DeckHue.forId(card.deckId)
+        .resolve(Theme.of(context).brightness);
+    return ListTile(
+      leading: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: hue, shape: BoxShape.circle),
+      ),
+      minLeadingWidth: 10,
+      title: Text(card.prompt, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${card.deckName} · ${card.misses} of ${card.attempts} missed',
+      ),
+      trailing: Icon(Icons.chevron_right_rounded, color: colors.textMuted),
+      onTap: () => context.push(AppRoutes.deck(card.deckId)),
     );
   }
 }
@@ -148,24 +334,57 @@ class _NextActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: Icon(_iconFor(action.kind)),
-        title: Text(action.title),
-        subtitle: Text(action.subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => _open(context, action),
+    final theme = Theme.of(context);
+    final colors = FlashhhColors.of(context);
+    final (icon, tone) = switch (action.kind) {
+      StudyNextKind.studyDue => (Icons.play_arrow_rounded, colors.good),
+      StudyNextKind.reviewWeakTag => (
+        Icons.label_important_outline,
+        colors.hard,
+      ),
+      StudyNextKind.takeQuiz => (Icons.timer_outlined, colors.easy),
+      StudyNextKind.addCards => (Icons.add_rounded, theme.colorScheme.primary),
+    };
+    return Pressable(
+      onPressed: () => _open(context, action),
+      semanticLabel: '${action.title}. ${action.subtitle}',
+      excludeChildSemantics: true,
+      pressedScale: 0.985,
+      borderRadius: AppRadius.borderLg,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppRadius.borderLg,
+          border: Border.all(color: colors.hairline),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: tone.withValues(alpha: 0.14),
+                borderRadius: AppRadius.borderMd,
+              ),
+              child: Icon(icon, color: tone, size: 22),
+            ),
+            const SizedBox(width: AppSpacing.smd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(action.title, style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(action.subtitle, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: colors.textMuted),
+          ],
+        ),
       ),
     );
-  }
-
-  IconData _iconFor(StudyNextKind kind) {
-    return switch (kind) {
-      StudyNextKind.studyDue => Icons.school_outlined,
-      StudyNextKind.reviewWeakTag => Icons.label_outline,
-      StudyNextKind.takeQuiz => Icons.quiz_outlined,
-      StudyNextKind.addCards => Icons.add,
-    };
   }
 
   void _open(BuildContext context, StudyNextAction action) {
@@ -179,127 +398,5 @@ class _NextActionTile extends StatelessWidget {
       case StudyNextKind.addCards:
         context.push(AppRoutes.decks);
     }
-  }
-}
-
-class _CalendarStrip extends StatelessWidget {
-  const _CalendarStrip({required this.days});
-
-  final List<StudyDayActivity> days;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      height: 72,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final day in days)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: Semantics(
-                  label:
-                      '${_label(day.day)}: '
-                      '${day.reviewCount + day.quizAnswerCount} activities',
-                  child: Tooltip(
-                    message:
-                        '${_label(day.day)} · '
-                        '${day.reviewCount + day.quizAnswerCount} activities',
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _colorFor(theme, day),
-                        borderRadius: AppRadius.borderSm,
-                      ),
-                      child: const SizedBox.expand(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Color _colorFor(ThemeData theme, StudyDayActivity day) {
-    final total = day.reviewCount + day.quizAnswerCount;
-    if (total <= 0) {
-      return theme.colorScheme.surfaceContainerHighest;
-    }
-    if (total == 1) {
-      return theme.colorScheme.primary.withValues(alpha: 0.35);
-    }
-    if (total <= 3) {
-      return theme.colorScheme.primary.withValues(alpha: 0.6);
-    }
-    return theme.colorScheme.primary;
-  }
-
-  String _label(DateTime day) {
-    return '${day.year}-${day.month.toString().padLeft(2, '0')}-'
-        '${day.day.toString().padLeft(2, '0')}';
-  }
-}
-
-class _RetentionBars extends StatelessWidget {
-  const _RetentionBars({required this.points});
-
-  final List<RetentionPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final recent = points.length <= 14
-        ? points
-        : points.sublist(points.length - 14);
-    if (recent.every((point) => point.attempts == 0)) {
-      return Text(
-        'No graded activity in this window yet.',
-        style: theme.textTheme.bodyMedium,
-      );
-    }
-    return SizedBox(
-      height: 120,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final point in recent)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Semantics(
-                  label: point.attempts == 0
-                      ? 'No attempts'
-                      : '${(point.accuracy * 100).round()} percent accuracy, '
-                            '${point.successes} of ${point.attempts}',
-                  child: Tooltip(
-                    message: point.attempts == 0
-                        ? 'No attempts'
-                        : '${(point.accuracy * 100).round()}% · '
-                              '${point.successes}/${point.attempts}',
-                    child: FractionallySizedBox(
-                      heightFactor: point.attempts == 0
-                          ? 0.08
-                          : point.accuracy.clamp(0.08, 1),
-                      alignment: Alignment.bottomCenter,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: point.attempts == 0
-                              ? theme.colorScheme.surfaceContainerHighest
-                              : theme.colorScheme.tertiary,
-                          borderRadius: AppRadius.borderSm,
-                        ),
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
