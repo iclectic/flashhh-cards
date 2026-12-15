@@ -321,21 +321,24 @@ void main() {
     FocusManager.instance.highlightStrategy =
         FocusHighlightStrategy.alwaysTouch;
   });
-  // flutter_test replaces elevation shadows with black outlines; render
-  // the real ones so captures match a device.
-  setUp(() => debugDisableShadows = false);
-  tearDown(() => debugDisableShadows = true);
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     final suffix = mode == ThemeMode.dark ? '-dark' : '';
 
     testWidgets('onboarding$suffix', (tester) async {
+      // flutter_test swaps elevation shadows for black outlines; render the
+      // real ones so captures match a device (restored before the test ends).
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
       final clock = FakeClock(DateTime.utc(2026, 12, 15, 18));
       await _boot(tester, clock: clock, onboarded: false, mode: mode);
       await _shot(tester, '01-onboarding$suffix');
+      debugDisableShadows = true;
     });
 
     testWidgets('journeys$suffix', (tester) async {
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
       final clock = FakeClock(DateTime.utc(2026, 12, 15, 18));
       final container = await _boot(
         tester,
@@ -422,6 +425,7 @@ void main() {
       await _shot(tester, '13-settings$suffix');
       await tester.pumpWidget(const SizedBox());
       await _settle(tester, 4);
+      debugDisableShadows = true;
     });
   }
 }
