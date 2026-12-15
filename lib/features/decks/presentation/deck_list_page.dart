@@ -11,7 +11,10 @@ import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../domain/deck.dart';
 import 'deck_list_controller.dart';
+import 'widgets/deck_tile.dart';
 
+/// The library: every deck as a physical stack in its own hue, laid out
+/// as a responsive grid. Search filters instantly on device.
 class DeckListPage extends ConsumerWidget {
   const DeckListPage({super.key});
 
@@ -22,7 +25,7 @@ class DeckListPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('Decks')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.deckNew),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('New deck'),
       ),
       body: switch (decks) {
@@ -31,65 +34,155 @@ class DeckListPage extends ConsumerWidget {
           message: failureFor(error).message,
           onRetry: () => ref.invalidate(deckListControllerProvider),
         ),
-        AsyncData(:final value) => _DeckListBody(decks: value),
+        AsyncData(:final value) => _DeckLibrary(decks: value),
       },
     );
   }
 }
 
-class _DeckListBody extends ConsumerWidget {
-  const _DeckListBody({required this.decks});
+class _DeckLibrary extends ConsumerStatefulWidget {
+  const _DeckLibrary({required this.decks});
 
   final List<Deck> decks;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DeckLibrary> createState() => _DeckLibraryState();
+}
+
+class _DeckLibraryState extends ConsumerState<_DeckLibrary> {
+  final _search = TextEditingController();
+  var _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final decks = widget.decks;
     if (decks.isEmpty) {
       return Center(
         child: EmptyStateView(
           title: 'No decks yet',
           message: 'Create a deck to start collecting flashcards.',
-          icon: Icons.library_books_outlined,
+          icon: Icons.style_outlined,
           actionLabel: 'Create deck',
           onAction: () => context.push(AppRoutes.deckNew),
         ),
       );
     }
+    final query = _query.trim().toLowerCase();
+    final visible = query.isEmpty
+        ? decks
+        : decks
+              .where(
+                (deck) =>
+                    deck.name.toLowerCase().contains(query) ||
+                    deck.description.toLowerCase().contains(query),
+              )
+              .toList();
+    final totalCards = decks.fold<int>(0, (sum, d) => sum + d.cardCount);
+
     return RefreshIndicator(
       onRefresh: () => ref.read(deckListControllerProvider.notifier).refresh(),
-      child: ResponsiveContent(
-        child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            88,
-          ),
-          itemCount: decks.length,
-          separatorBuilder: (context, index) =>
-              const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (context, index) {
-            final deck = decks[index];
-            final subtitle = deck.cardCount == 1
-                ? '1 card'
-                : '${deck.cardCount} cards';
-            return Card(
-              child: ListTile(
-                title: Text(deck.name),
-                subtitle: Text(
-                  deck.description.isEmpty
-                      ? subtitle
-                      : '$subtitle · ${deck.description}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: ResponsiveContent(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.md,
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(AppRoutes.deck(deck.id)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${decks.length} ${decks.length == 1 ? 'deck' : 'decks'} · '
+                      '$totalCards ${totalCards == 1 ? 'card' : 'cards'}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    if (decks.length > 3) ...[
+                      const SizedBox(height: AppSpacing.smd),
+                      TextField(
+                        controller: _search,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Search decks',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _search.clear();
+                                    setState(() => _query = '');
+                                  },
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                        ),
+                        onChanged: (value) => setState(() => _query = value),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            );
-          },
-        ),
+            ),
+          ),
+          if (visible.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: EmptyStateView(
+                  title: 'No matching decks',
+                  message: 'Try a different word, or clear the search.',
+                  icon: Icons.search_off_rounded,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md + _gutter(context),
+                0,
+                AppSpacing.md + _gutter(context),
+                112,
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 200,
+                  mainAxisSpacing: AppSpacing.lg,
+                  crossAxisSpacing: AppSpacing.md,
+                  childAspectRatio: 0.62,
+                ),
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final deck = visible[index];
+                  return LayoutBuilder(
+                    builder: (context, constraints) => DeckTile(
+                      key: ValueKey(deck.id),
+                      deckId: deck.id,
+                      name: deck.name,
+                      totalCards: deck.cardCount,
+                      subtitle: deck.description,
+                      width: constraints.maxWidth,
+                      heroTag: 'deck-stack-${deck.id}',
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
       ),
     );
   }
+
+  double _gutter(BuildContext context) =>
+      ((MediaQuery.sizeOf(context).width - AppSpacing.contentMaxWidth) / 2)
+          .clamp(0, double.infinity);
 }

@@ -157,8 +157,7 @@ class DeckStack extends StatelessWidget {
       stack = Hero(
         tag: heroTag!,
         // Keep the stack crisp while it flies between routes.
-        flightShuttleBuilder: (_, _, _, _, toContext) =>
-            toContext.widget,
+        flightShuttleBuilder: (_, _, _, _, toContext) => toContext.widget,
         child: stack,
       );
     }

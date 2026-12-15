@@ -87,7 +87,7 @@ void main() {
     );
 
     await pumpUntilFound(tester, find.text('Interview'));
-    await tester.tap(find.byTooltip('Quiz'));
+    await tester.tap(find.text('Take a quiz'));
     await pumpUntilFound(tester, find.text('Prove what you know'));
 
     await tester.tap(find.text('Short answer'));

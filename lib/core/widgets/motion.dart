@@ -39,11 +39,7 @@ class _EntranceState extends State<Entrance>
 
   late final Animation<double> _curve = CurvedAnimation(
     parent: _controller,
-    curve: Interval(
-      _delayFraction,
-      1,
-      curve: AppMotion.easeOut,
-    ),
+    curve: Interval(_delayFraction, 1, curve: AppMotion.easeOut),
   );
 
   double get _delayFraction {

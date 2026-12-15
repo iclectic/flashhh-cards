@@ -86,6 +86,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicate').hitTestable());
     await pumpUntilFound(tester, find.text('Card duplicated.'));
+    // The list reloads from the database after the snackbar is shown.
+    for (var i = 0; i < 40; i++) {
+      if (find.text('Define Big O notation').evaluate().length >= 2) break;
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.text('Define Big O notation'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Card actions').first);
