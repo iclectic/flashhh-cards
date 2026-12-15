@@ -78,51 +78,48 @@ void main() {
     );
   });
 
-  test(
-    'document policy rejects unsupported types, empty files, and oversized files',
-    () {
-      expect(
-        () => DocumentImportPolicy.validateNew(
-          fileName: 'notes.docx',
-          byteSize: 10,
-          maxBytes: 100,
-        ),
-        throwsA(isA<DocumentException>()),
-      );
-      expect(
-        () => DocumentImportPolicy.validateNew(
-          fileName: '../secret.pdf',
-          byteSize: 10,
-          maxBytes: 100,
-        ),
-        throwsA(isA<DocumentException>()),
-      );
-      expect(
-        () => DocumentImportPolicy.validateNew(
-          fileName: 'notes.pdf',
-          byteSize: 0,
-          maxBytes: 100,
-        ),
-        throwsA(isA<DocumentException>()),
-      );
-      expect(
-        () => DocumentImportPolicy.validateNew(
-          fileName: 'notes.pdf',
-          byteSize: 101,
-          maxBytes: 100,
-        ),
-        throwsA(isA<DocumentException>()),
-      );
-      DocumentImportPolicy.validateNew(
-        fileName: ' notes.PDF ',
-        byteSize: 20,
+  test('document policy rejects unsupported types, empty files, and oversized files', () {
+    expect(
+      () => DocumentImportPolicy.validateNew(
+        fileName: 'notes.docx',
+        byteSize: 10,
         maxBytes: 100,
-      );
-      DocumentImportPolicy.validateNew(
-        fileName: 'lecture-notes.txt',
-        byteSize: 20,
+      ),
+      throwsA(isA<DocumentException>()),
+    );
+    expect(
+      () => DocumentImportPolicy.validateNew(
+        fileName: '../secret.pdf',
+        byteSize: 10,
         maxBytes: 100,
-      );
-    },
-  );
+      ),
+      throwsA(isA<DocumentException>()),
+    );
+    expect(
+      () => DocumentImportPolicy.validateNew(
+        fileName: 'notes.pdf',
+        byteSize: 0,
+        maxBytes: 100,
+      ),
+      throwsA(isA<DocumentException>()),
+    );
+    expect(
+      () => DocumentImportPolicy.validateNew(
+        fileName: 'notes.pdf',
+        byteSize: 101,
+        maxBytes: 100,
+      ),
+      throwsA(isA<DocumentException>()),
+    );
+    DocumentImportPolicy.validateNew(
+      fileName: ' notes.PDF ',
+      byteSize: 20,
+      maxBytes: 100,
+    );
+    DocumentImportPolicy.validateNew(
+      fileName: 'lecture-notes.txt',
+      byteSize: 20,
+      maxBytes: 100,
+    );
+  });
 }

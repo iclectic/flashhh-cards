@@ -34,11 +34,7 @@ void main() {
         ids: ids,
         clock: clock,
         logger: logger,
-      ).createDeck(
-        ownerId: user.id,
-        name: 'Algorithms',
-        description: '',
-      );
+      ).createDeck(ownerId: user.id, name: 'Algorithms', description: '');
       deckId = deck.id;
       await DriftPreferencesRepository(
         database,
@@ -52,7 +48,9 @@ void main() {
           appDatabaseProvider.overrideWithValue(database),
           clockProvider.overrideWithValue(clock),
           idGeneratorProvider.overrideWithValue(ids),
-          analyticsClientProvider.overrideWithValue(const NoOpAnalyticsClient()),
+          analyticsClientProvider.overrideWithValue(
+            const NoOpAnalyticsClient(),
+          ),
         ],
         child: const FlashhhApp(),
       ),

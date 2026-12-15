@@ -76,11 +76,8 @@ void main() {
 
   test('records answers and completes a scored attempt', () async {
     final cards = await quizzes.loadCardsForQuiz(deckId: deckId);
-    final questions = QuizQuestionBuilder(random: Random(3)).build(
-      cards: cards,
-      count: 2,
-      style: QuizQuestionStyle.shortAnswer,
-    );
+    final questions = QuizQuestionBuilder(random: Random(3))
+        .build(cards: cards, count: 2, style: QuizQuestionStyle.shortAnswer);
     final attempt = await quizzes.startAttempt(
       deckId: deckId,
       questionStyle: QuizQuestionStyle.shortAnswer,

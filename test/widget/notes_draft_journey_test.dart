@@ -49,7 +49,9 @@ void main() {
           appDatabaseProvider.overrideWithValue(database),
           clockProvider.overrideWithValue(clock),
           idGeneratorProvider.overrideWithValue(ids),
-          analyticsClientProvider.overrideWithValue(const NoOpAnalyticsClient()),
+          analyticsClientProvider.overrideWithValue(
+            const NoOpAnalyticsClient(),
+          ),
           aiFlashcardGeneratorProvider.overrideWithValue(heuristic),
           heuristicAiFlashcardGeneratorProvider.overrideWithValue(heuristic),
         ],
@@ -59,7 +61,10 @@ void main() {
 
     await pumpUntilFound(tester, find.byTooltip('Import PDF'));
     await tester.tap(find.byTooltip('Import PDF'));
-    await pumpUntilFound(tester, find.widgetWithText(TextButton, 'Paste notes'));
+    await pumpUntilFound(
+      tester,
+      find.widgetWithText(TextButton, 'Paste notes'),
+    );
     await tester.tap(find.widgetWithText(TextButton, 'Paste notes'));
     await pumpUntilFound(
       tester,

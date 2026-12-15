@@ -21,10 +21,7 @@ void main() {
     final sink = LoggingCrashReporter(logger);
     await sink.recordError(StateError('boom'), StackTrace.current);
     await sink.log('checkpoint');
-    expect(
-      logger.entries.where((entry) => entry.level == 'error'),
-      isNotEmpty,
-    );
+    expect(logger.entries.where((entry) => entry.level == 'error'), isNotEmpty);
     expect(
       logger.entries.any(
         (entry) => entry.level == 'info' && entry.message == 'checkpoint',

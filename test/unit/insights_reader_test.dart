@@ -118,9 +118,7 @@ void main() {
     expect(snapshot.weakCards, isNotEmpty);
     expect(snapshot.weakCards.first.prompt, contains('CAP'));
     expect(
-      snapshot.calendar.any(
-        (day) => day.reviewCount + day.quizAnswerCount > 0,
-      ),
+      snapshot.calendar.any((day) => day.reviewCount + day.quizAnswerCount > 0),
       isTrue,
     );
     expect(

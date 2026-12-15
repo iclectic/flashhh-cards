@@ -60,7 +60,9 @@ void main() {
           appDatabaseProvider.overrideWithValue(database),
           clockProvider.overrideWithValue(clock),
           idGeneratorProvider.overrideWithValue(ids),
-          analyticsClientProvider.overrideWithValue(const NoOpAnalyticsClient()),
+          analyticsClientProvider.overrideWithValue(
+            const NoOpAnalyticsClient(),
+          ),
         ],
         child: const FlashhhApp(),
       ),

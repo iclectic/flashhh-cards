@@ -10,14 +10,8 @@ void main() {
     test('blanks, reveals, and extracts expected answers', () {
       const question = 'The {{c1::capital}} of France is {{c2::Paris}}.';
       expect(ClozeParser.hasMarkup(question), isTrue);
-      expect(
-        ClozeParser.prompt(question),
-        'The […] of France is […].',
-      );
-      expect(
-        ClozeParser.revealed(question),
-        'The capital of France is Paris.',
-      );
+      expect(ClozeParser.prompt(question), 'The […] of France is […].');
+      expect(ClozeParser.revealed(question), 'The capital of France is Paris.');
       expect(ClozeParser.expectedAnswer(question), 'capital; Paris');
       expect(ClozeParser.deletionCount(question), 2);
     });
@@ -61,10 +55,7 @@ void main() {
         question: 'The {{c1::mitochondria}} is the powerhouse.',
         answer: 'mitochondria',
       );
-      expect(
-        StudyCardFace.prompt(cloze),
-        'The […] is the powerhouse.',
-      );
+      expect(StudyCardFace.prompt(cloze), 'The […] is the powerhouse.');
       expect(
         StudyCardFace.reveal(cloze),
         'The mitochondria is the powerhouse.',

@@ -35,13 +35,7 @@ void main() {
       ids: ids,
       clock: clock,
       logger: logger,
-    ).create(
-      NewFlashcard(
-        deckId: deck.id,
-        question: 'Q',
-        answer: 'A',
-      ),
-    );
+    ).create(NewFlashcard(deckId: deck.id, question: 'Q', answer: 'A'));
     final study = DriftStudyRepository(
       database: database,
       ids: ids,
