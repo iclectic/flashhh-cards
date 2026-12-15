@@ -77,7 +77,9 @@ class _DeckListBody extends ConsumerWidget {
               child: ListTile(
                 title: Text(deck.name),
                 subtitle: Text(
-                  deck.description.isEmpty ? subtitle : '$subtitle · ${deck.description}',
+                  deck.description.isEmpty
+                      ? subtitle
+                      : '$subtitle · ${deck.description}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

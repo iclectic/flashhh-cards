@@ -121,118 +121,124 @@ class _FlashcardFormPageState extends ConsumerState<FlashcardFormPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              Text('Card type', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final type in FlashcardCardType.values)
-                    ChoiceChip(
-                      label: Text(switch (type) {
-                        FlashcardCardType.basic => 'Basic',
-                        FlashcardCardType.cloze => 'Cloze',
-                        FlashcardCardType.reverse => 'Reverse',
-                      }),
-                      selected: _cardType == type,
-                      onSelected: _saving
-                          ? null
-                          : (_) => setState(() => _cardType = type),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _questionController,
-                enabled: !_saving,
-                textCapitalization: TextCapitalization.sentences,
-                maxLength: FieldLimits.question,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: _questionLabel,
-                  helperText: _questionHelper,
-                  alignLabelWithHint: true,
+                Text(
+                  'Card type',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                validator: (value) {
-                  final trimmed = value?.trim() ?? '';
-                  if (trimmed.isEmpty) {
-                    return 'Enter a question.';
-                  }
-                  if (_cardType == FlashcardCardType.cloze &&
-                      !trimmed.contains('{{c')) {
-                    return 'Add {{c1::hidden text}} for the blank.';
-                  }
-                  if (trimmed.length > FieldLimits.question) {
-                    return 'Questions can be up to 500 characters.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _answerController,
-                enabled: !_saving,
-                textCapitalization: TextCapitalization.sentences,
-                maxLength: FieldLimits.answer,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  labelText: _answerLabel,
-                  alignLabelWithHint: true,
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final type in FlashcardCardType.values)
+                      ChoiceChip(
+                        label: Text(switch (type) {
+                          FlashcardCardType.basic => 'Basic',
+                          FlashcardCardType.cloze => 'Cloze',
+                          FlashcardCardType.reverse => 'Reverse',
+                        }),
+                        selected: _cardType == type,
+                        onSelected: _saving
+                            ? null
+                            : (_) => setState(() => _cardType = type),
+                      ),
+                  ],
                 ),
-                validator: (value) {
-                  final trimmed = value?.trim() ?? '';
-                  if (_cardType == FlashcardCardType.cloze) {
-                    return null;
-                  }
-                  if (trimmed.isEmpty) {
-                    return 'Enter an answer.';
-                  }
-                  if (trimmed.length > FieldLimits.answer) {
-                    return 'Answers can be up to 2000 characters.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text('Difficulty', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Not set'),
-                    selected: _difficulty == null,
-                    onSelected: _saving
-                        ? null
-                        : (_) => setState(() => _difficulty = null),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _questionController,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLength: FieldLimits.question,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: _questionLabel,
+                    helperText: _questionHelper,
+                    alignLabelWithHint: true,
                   ),
-                  for (final level in Difficulty.values)
+                  validator: (value) {
+                    final trimmed = value?.trim() ?? '';
+                    if (trimmed.isEmpty) {
+                      return 'Enter a question.';
+                    }
+                    if (_cardType == FlashcardCardType.cloze &&
+                        !trimmed.contains('{{c')) {
+                      return 'Add {{c1::hidden text}} for the blank.';
+                    }
+                    if (trimmed.length > FieldLimits.question) {
+                      return 'Questions can be up to 500 characters.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _answerController,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLength: FieldLimits.answer,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    labelText: _answerLabel,
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) {
+                    final trimmed = value?.trim() ?? '';
+                    if (_cardType == FlashcardCardType.cloze) {
+                      return null;
+                    }
+                    if (trimmed.isEmpty) {
+                      return 'Enter an answer.';
+                    }
+                    if (trimmed.length > FieldLimits.answer) {
+                      return 'Answers can be up to 2000 characters.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Difficulty',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
                     ChoiceChip(
-                      label: Text(level.name),
-                      selected: _difficulty == level,
+                      label: const Text('Not set'),
+                      selected: _difficulty == null,
                       onSelected: _saving
                           ? null
-                          : (_) => setState(() => _difficulty = level),
+                          : (_) => setState(() => _difficulty = null),
                     ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _tagsController,
-                enabled: !_saving,
-                textCapitalization: TextCapitalization.none,
-                decoration: const InputDecoration(
-                  labelText: 'Tags',
-                  hintText: 'algorithms, networking',
-                  helperText: 'Comma-separated, up to 8 tags',
+                    for (final level in Difficulty.values)
+                      ChoiceChip(
+                        label: Text(level.name),
+                        selected: _difficulty == level,
+                        onSelected: _saving
+                            ? null
+                            : (_) => setState(() => _difficulty = level),
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              FilledButton(
-                onPressed: _saving ? null : () => _save(existing),
-                child: Text(_saving ? 'Saving…' : 'Save card'),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _tagsController,
+                  enabled: !_saving,
+                  textCapitalization: TextCapitalization.none,
+                  decoration: const InputDecoration(
+                    labelText: 'Tags',
+                    hintText: 'algorithms, networking',
+                    helperText: 'Comma-separated, up to 8 tags',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton(
+                  onPressed: _saving ? null : () => _save(existing),
+                  child: Text(_saving ? 'Saving…' : 'Save card'),
+                ),
+              ],
             ),
           ),
         ),
@@ -283,9 +289,8 @@ class _FlashcardFormPageState extends ConsumerState<FlashcardFormPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     } finally {
       if (mounted) {
         setState(() => _saving = false);

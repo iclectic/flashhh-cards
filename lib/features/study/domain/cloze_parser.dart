@@ -11,10 +11,7 @@ abstract final class ClozeParser {
 
   /// Full sentence with cloze text restored (no markup).
   static String revealed(String question) {
-    return question.replaceAllMapped(
-      _pattern,
-      (match) => match.group(2) ?? '',
-    );
+    return question.replaceAllMapped(_pattern, (match) => match.group(2) ?? '');
   }
 
   /// Expected typed answers joined with "; " in markup order.
@@ -29,4 +26,29 @@ abstract final class ClozeParser {
   /// Number of `{{cN::…}}` deletions in [question].
   static int deletionCount(String question) =>
       _pattern.allMatches(question).length;
+
+  /// The question split into plain text and deletions, in order, so the
+  /// study card can style blanks and revealed answers.
+  static List<ClozeSegment> segments(String question) {
+    final result = <ClozeSegment>[];
+    var cursor = 0;
+    for (final match in _pattern.allMatches(question)) {
+      if (match.start > cursor) {
+        result.add(ClozeSegment(question.substring(cursor, match.start)));
+      }
+      result.add(ClozeSegment(match.group(2) ?? '', isDeletion: true));
+      cursor = match.end;
+    }
+    if (cursor < question.length) {
+      result.add(ClozeSegment(question.substring(cursor)));
+    }
+    return result;
+  }
+}
+
+final class ClozeSegment {
+  const ClozeSegment(this.text, {this.isDeletion = false});
+
+  final String text;
+  final bool isDeletion;
 }

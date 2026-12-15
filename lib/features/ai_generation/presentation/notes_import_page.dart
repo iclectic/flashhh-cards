@@ -49,100 +49,106 @@ class _NotesImportPageState extends ConsumerState<NotesImportPage> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 children: [
-            Text(
-              'Paste lecture notes or interview prep. Flashhh drafts cards locally or through the API, then you approve them.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _titleController,
-              enabled: !_saving,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Title',
-                hintText: 'Systems design week 3',
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _notesController,
-              enabled: !_saving,
-              maxLines: 8,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Notes',
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: _saving ? null : _generate,
-              child: Text(_saving ? 'Working…' : 'Generate drafts'),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Text('Cards to draft', style: Theme.of(context).textTheme.titleSmall),
-            Slider(
-              value: _desiredCount.toDouble(),
-              min: 4,
-              max: FieldLimits.pageSize.toDouble().clamp(4, 40),
-              divisions: 18,
-              label: '$_desiredCount',
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _desiredCount = value.round()),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            DropdownButtonFormField<GenerationDifficulty>(
-              initialValue: _difficulty,
-              decoration: const InputDecoration(labelText: 'Difficulty'),
-              items: const [
-                DropdownMenuItem(
-                  value: GenerationDifficulty.beginner,
-                  child: Text('Beginner'),
-                ),
-                DropdownMenuItem(
-                  value: GenerationDifficulty.intermediate,
-                  child: Text('Intermediate'),
-                ),
-                DropdownMenuItem(
-                  value: GenerationDifficulty.advanced,
-                  child: Text('Advanced'),
-                ),
-              ],
-              onChanged: _saving
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _difficulty = value);
-                      }
-                    },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<QuestionStyle>(
-              initialValue: _style,
-              decoration: const InputDecoration(labelText: 'Question style'),
-              items: const [
-                DropdownMenuItem(
-                  value: QuestionStyle.factualRecall,
-                  child: Text('Factual recall'),
-                ),
-                DropdownMenuItem(
-                  value: QuestionStyle.conceptualUnderstanding,
-                  child: Text('Conceptual'),
-                ),
-                DropdownMenuItem(
-                  value: QuestionStyle.mixed,
-                  child: Text('Mixed'),
-                ),
-              ],
-              onChanged: _saving
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _style = value);
-                      }
-                    },
-            ),
+                  Text(
+                    'Paste lecture notes or interview prep. Flashhh drafts cards locally or through the API, then you approve them.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: _titleController,
+                    enabled: !_saving,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Title',
+                      hintText: 'Systems design week 3',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: _notesController,
+                    enabled: !_saving,
+                    maxLines: 8,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: _saving ? null : _generate,
+                    child: Text(_saving ? 'Working…' : 'Generate drafts'),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    'Cards to draft',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Slider(
+                    value: _desiredCount.toDouble(),
+                    min: 4,
+                    max: FieldLimits.pageSize.toDouble().clamp(4, 40),
+                    divisions: 18,
+                    label: '$_desiredCount',
+                    onChanged: _saving
+                        ? null
+                        : (value) =>
+                              setState(() => _desiredCount = value.round()),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DropdownButtonFormField<GenerationDifficulty>(
+                    initialValue: _difficulty,
+                    decoration: const InputDecoration(labelText: 'Difficulty'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: GenerationDifficulty.beginner,
+                        child: Text('Beginner'),
+                      ),
+                      DropdownMenuItem(
+                        value: GenerationDifficulty.intermediate,
+                        child: Text('Intermediate'),
+                      ),
+                      DropdownMenuItem(
+                        value: GenerationDifficulty.advanced,
+                        child: Text('Advanced'),
+                      ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _difficulty = value);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<QuestionStyle>(
+                    initialValue: _style,
+                    decoration: const InputDecoration(
+                      labelText: 'Question style',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: QuestionStyle.factualRecall,
+                        child: Text('Factual recall'),
+                      ),
+                      DropdownMenuItem(
+                        value: QuestionStyle.conceptualUnderstanding,
+                        child: Text('Conceptual'),
+                      ),
+                      DropdownMenuItem(
+                        value: QuestionStyle.mixed,
+                        child: Text('Mixed'),
+                      ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _style = value);
+                            }
+                          },
+                  ),
                 ],
               ),
             ),
@@ -177,9 +183,8 @@ class _NotesImportPageState extends ConsumerState<NotesImportPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     } finally {
       if (mounted) {
         setState(() => _saving = false);

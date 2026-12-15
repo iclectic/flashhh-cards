@@ -135,8 +135,7 @@ class _DashboardBody extends ConsumerWidget {
                       if (snapshot.decks.isEmpty)
                         EmptyStateView(
                           title: 'No decks yet',
-                          message:
-                              'Create a deck to start collecting flashcards. Progress will show up here.',
+                          message: 'Create a deck to start collecting flashcards. Progress will show up here.',
                           icon: Icons.library_books_outlined,
                           actionLabel: 'Create deck',
                           onAction: () => context.push(AppRoutes.deckNew),

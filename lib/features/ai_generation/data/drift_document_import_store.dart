@@ -141,15 +141,15 @@ final class DriftDocumentImportStore implements DocumentImportStore {
       message: 'The document record could not be updated.',
       action: () async {
         final updated =
-            await (_database.update(_database.documentImports)
-                  ..where((item) => item.id.equals(id)))
-                .write(
-                  DocumentImportsCompanion(
-                    status: Value(status.name),
-                    errorMessage: Value(errorMessage),
-                    updatedAt: Value(_clock.now()),
-                  ),
-                );
+            await (_database.update(
+              _database.documentImports,
+            )..where((item) => item.id.equals(id))).write(
+              DocumentImportsCompanion(
+                status: Value(status.name),
+                errorMessage: Value(errorMessage),
+                updatedAt: Value(_clock.now()),
+              ),
+            );
         if (updated == 0) {
           throw const ValidationException(
             message: 'That document import no longer exists.',

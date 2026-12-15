@@ -114,10 +114,9 @@ final class DriftSyncOutboxRepository implements SyncOutboxRepository {
       logger: _logger,
       message: 'The sync attempt could not be recorded.',
       action: () async {
-        final existing =
-            await (_database.select(_database.syncOutboxEntries)
-                  ..where((row) => row.id.equals(id)))
-                .getSingleOrNull();
+        final existing = await (_database.select(
+          _database.syncOutboxEntries,
+        )..where((row) => row.id.equals(id))).getSingleOrNull();
         if (existing == null) {
           return;
         }

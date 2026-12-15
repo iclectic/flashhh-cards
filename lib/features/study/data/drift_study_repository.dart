@@ -131,10 +131,9 @@ final class DriftStudyRepository implements StudyRepository {
       logger: _logger,
       message: 'That study session could not be loaded.',
       action: () async {
-        final row =
-            await (_database.select(_database.studySessions)
-                  ..where((session) => session.id.equals(id)))
-                .getSingleOrNull();
+        final row = await (_database.select(
+          _database.studySessions,
+        )..where((session) => session.id.equals(id))).getSingleOrNull();
         return row == null ? null : _mapSession(row);
       },
     );
@@ -151,10 +150,9 @@ final class DriftStudyRepository implements StudyRepository {
       logger: _logger,
       message: 'That review could not be saved.',
       action: () async {
-        final sessionRow =
-            await (_database.select(_database.studySessions)
-                  ..where((session) => session.id.equals(sessionId)))
-                .getSingleOrNull();
+        final sessionRow = await (_database.select(
+          _database.studySessions,
+        )..where((session) => session.id.equals(sessionId))).getSingleOrNull();
         if (sessionRow == null || sessionRow.completedAt != null) {
           throw const ValidationException(
             message: 'That study session is no longer open.',
@@ -205,9 +203,7 @@ final class DriftStudyRepository implements StudyRepository {
                 failureCount: Value(
                   cardRow.failureCount + (outcome.success ? 0 : 1),
                 ),
-                easeFactorMillis: Value(
-                  (outcome.easeFactor * 1000).round(),
-                ),
+                easeFactorMillis: Value((outcome.easeFactor * 1000).round()),
                 intervalDays: Value(outcome.intervalDays),
                 repetitions: Value(outcome.repetitions),
                 lapses: Value(outcome.lapses),
@@ -237,8 +233,7 @@ final class DriftStudyRepository implements StudyRepository {
             StudySessionsCompanion(
               cardsReviewed: Value(sessionRow.cardsReviewed + 1),
               againCount: Value(
-                sessionRow.againCount +
-                    (grade == RecallGrade.again ? 1 : 0),
+                sessionRow.againCount + (grade == RecallGrade.again ? 1 : 0),
               ),
               hardCount: Value(
                 sessionRow.hardCount + (grade == RecallGrade.hard ? 1 : 0),
@@ -284,21 +279,18 @@ final class DriftStudyRepository implements StudyRepository {
       logger: _logger,
       message: 'The study session could not be finished.',
       action: () async {
-        final existing =
-            await (_database.select(_database.studySessions)
-                  ..where((session) => session.id.equals(sessionId)))
-                .getSingleOrNull();
+        final existing = await (_database.select(
+          _database.studySessions,
+        )..where((session) => session.id.equals(sessionId))).getSingleOrNull();
         if (existing == null) {
           throw const ValidationException(
             message: 'That study session no longer exists.',
           );
         }
         if (existing.completedAt == null) {
-          await (_database.update(
-            _database.studySessions,
-          )..where((session) => session.id.equals(sessionId))).write(
-            StudySessionsCompanion(completedAt: Value(_clock.now())),
-          );
+          await (_database.update(_database.studySessions)
+                ..where((session) => session.id.equals(sessionId)))
+              .write(StudySessionsCompanion(completedAt: Value(_clock.now())));
         }
         final session = await findSession(sessionId);
         if (session == null) {
@@ -354,9 +346,7 @@ final class DriftStudyRepository implements StudyRepository {
     for (final tags in grouped.values) {
       tags.sort();
     }
-    return [
-      for (final row in rows) _mapCard(row, grouped[row.id] ?? const []),
-    ];
+    return [for (final row in rows) _mapCard(row, grouped[row.id] ?? const [])];
   }
 
   Flashcard _mapCard(FlashcardRow row, List<String> tags) {

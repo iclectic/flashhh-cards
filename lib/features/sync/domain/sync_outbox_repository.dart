@@ -12,10 +12,7 @@ abstract interface class SyncOutboxRepository {
 
   Future<int> pendingCount();
 
-  Future<void> markAttempt({
-    required String id,
-    String? lastError,
-  });
+  Future<void> markAttempt({required String id, String? lastError});
 
   Future<void> markProcessed(String id);
 

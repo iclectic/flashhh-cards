@@ -52,11 +52,7 @@ abstract final class AppRoutes {
         : StudySessionMode.review;
     final typed =
         query['typed'] == '1' || query['typed']?.toLowerCase() == 'true';
-    return StudySessionArgs(
-      deckId: deckId,
-      mode: mode,
-      typedAnswer: typed,
-    );
+    return StudySessionArgs(deckId: deckId, mode: mode, typedAnswer: typed);
   }
 
   static const importPdf = '/import';

@@ -87,8 +87,7 @@ class _DraftReviewBodyState extends ConsumerState<_DraftReviewBody> {
             ? const Center(
                 child: EmptyStateView(
                   title: 'No drafts kept',
-                  message:
-                      'Everything was filtered out. Try richer notes or generate again.',
+                  message: 'Everything was filtered out. Try richer notes or generate again.',
                   icon: Icons.filter_alt_off_outlined,
                 ),
               )
@@ -126,9 +125,8 @@ class _DraftReviewBodyState extends ConsumerState<_DraftReviewBody> {
                         ? null
                         : (value) => ref
                               .read(
-                                draftReviewControllerProvider(
-                                  widget.args,
-                                ).notifier,
+                                draftReviewControllerProvider(widget.args)
+                                    .notifier,
                               )
                               .selectDeck(value),
                   ),
@@ -180,9 +178,7 @@ class _DraftReviewBodyState extends ConsumerState<_DraftReviewBody> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            saved == 1 ? 'Saved 1 card.' : 'Saved $saved cards.',
-          ),
+          content: Text(saved == 1 ? 'Saved 1 card.' : 'Saved $saved cards.'),
         ),
       );
       context.go(AppRoutes.home);
@@ -190,9 +186,8 @@ class _DraftReviewBodyState extends ConsumerState<_DraftReviewBody> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     } finally {
       if (mounted) {
         setState(() => _saving = false);

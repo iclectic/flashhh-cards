@@ -33,8 +33,9 @@ class QuizSessionPage extends ConsumerWidget {
               ref.invalidate(quizSessionControllerProvider(attemptId)),
         ),
       ),
-      AsyncData(:final value) when value.finished =>
-        _QuizSummaryView(state: value),
+      AsyncData(:final value) when value.finished => _QuizSummaryView(
+        state: value,
+      ),
       AsyncData(:final value) => _QuizActiveView(
         attemptId: attemptId,
         state: value,
@@ -80,8 +81,9 @@ class _QuizActiveView extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'End quiz',
           icon: const Icon(Icons.close),
-          onPressed: () =>
-              ref.read(quizSessionControllerProvider(attemptId).notifier).finish(),
+          onPressed: () => ref
+              .read(quizSessionControllerProvider(attemptId).notifier)
+              .finish(),
         ),
       ),
       body: ResponsiveContent(
@@ -115,9 +117,8 @@ class _QuizActiveView extends ConsumerWidget {
                 question.type == QuizQuestionType.mcq
                     ? 'Multiple choice'
                     : 'Short answer',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(
@@ -191,9 +192,8 @@ class _QuizActiveView extends ConsumerWidget {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     }
   }
 
@@ -212,8 +212,7 @@ class _QuizSummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final attempt = state.attempt;
-    final score =
-        '${attempt.correctCount}/${attempt.questionCount} correct';
+    final score = '${attempt.correctCount}/${attempt.questionCount} correct';
     return Scaffold(
       appBar: AppBar(title: const Text('Quiz results')),
       body: ResponsiveContent(
@@ -245,7 +244,7 @@ class _QuizSummaryView extends StatelessWidget {
                     answer.isCorrect
                         ? 'Your answer: ${answer.givenAnswer ?? '—'}'
                         : 'Yours: ${answer.givenAnswer ?? '(blank)'} · '
-                            'Correct: ${answer.correctAnswer}',
+                              'Correct: ${answer.correctAnswer}',
                   ),
                 ),
               ),

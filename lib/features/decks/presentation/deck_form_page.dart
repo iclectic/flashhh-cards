@@ -170,9 +170,8 @@ class _DeckFormPageState extends ConsumerState<DeckFormPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     } finally {
       if (mounted) {
         setState(() => _saving = false);

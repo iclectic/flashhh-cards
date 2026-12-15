@@ -67,15 +67,13 @@ final class GenerationPipeline {
     final bytes = _pendingBytes.peek(document.id);
     if (bytes == null) {
       throw const DocumentException(
-        message:
-            'This PDF is no longer available for generation. Choose it again, or paste notes.',
+        message: 'This PDF is no longer available for generation. Choose it again, or paste notes.',
       );
     }
     final uploader = _uploader;
     if (uploader == null) {
       throw const DocumentException(
-        message:
-            'Connect the Flashhh API to extract text from PDFs, or paste notes instead.',
+        message: 'Connect the Flashhh API to extract text from PDFs, or paste notes instead.',
       );
     }
 

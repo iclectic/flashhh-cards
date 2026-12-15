@@ -20,8 +20,7 @@ class PrivacyPolicyPage extends ConsumerStatefulWidget {
 class _PrivacyPolicyPageState extends ConsumerState<PrivacyPolicyPage> {
   var _reloadToken = 0;
 
-  Future<String> _load() =>
-      rootBundle.loadString(AppInfo.privacyPolicyAsset);
+  Future<String> _load() => rootBundle.loadString(AppInfo.privacyPolicyAsset);
 
   Uri get _hostedUrl {
     final override = ref.read(appConfigProvider).privacyPolicyUrl;
@@ -44,10 +43,7 @@ class _PrivacyPolicyPageState extends ConsumerState<PrivacyPolicyPage> {
       appBar: AppBar(
         title: const Text('Privacy'),
         actions: [
-          TextButton(
-            onPressed: _openHosted,
-            child: const Text('Open hosted'),
-          ),
+          TextButton(onPressed: _openHosted, child: const Text('Open hosted')),
         ],
       ),
       body: FutureBuilder<String>(

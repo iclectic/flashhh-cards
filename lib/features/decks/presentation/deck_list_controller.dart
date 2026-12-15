@@ -32,11 +32,7 @@ final class DeckListController extends AsyncNotifier<List<Deck>> {
     final account = await ref.read(localAccountProvider.future);
     final deck = await ref
         .read(deckRepositoryProvider)
-        .createDeck(
-          ownerId: account.id,
-          name: name,
-          description: description,
-        );
+        .createDeck(ownerId: account.id, name: name, description: description);
     unawaited(
       ref.read(analyticsClientProvider).track(AnalyticsEvent.deckCreated),
     );

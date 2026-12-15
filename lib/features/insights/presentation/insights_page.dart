@@ -51,10 +51,7 @@ class _InsightsBody extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'What to study next',
-                  style: theme.textTheme.titleLarge,
-                ),
+                Text('What to study next', style: theme.textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   'Based on due cards, recent misses, and quiz results on this '
@@ -276,12 +273,12 @@ class _RetentionBars extends StatelessWidget {
                   label: point.attempts == 0
                       ? 'No attempts'
                       : '${(point.accuracy * 100).round()} percent accuracy, '
-                          '${point.successes} of ${point.attempts}',
+                            '${point.successes} of ${point.attempts}',
                   child: Tooltip(
                     message: point.attempts == 0
                         ? 'No attempts'
                         : '${(point.accuracy * 100).round()}% · '
-                            '${point.successes}/${point.attempts}',
+                              '${point.successes}/${point.attempts}',
                     child: FractionallySizedBox(
                       heightFactor: point.attempts == 0
                           ? 0.08

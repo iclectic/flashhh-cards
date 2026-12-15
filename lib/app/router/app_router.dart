@@ -87,9 +87,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.study,
         builder: (context, state) {
           return StudySessionPage(
-            args: AppRoutes.studyArgsFrom(
-              query: state.uri.queryParameters,
-            ),
+            args: AppRoutes.studyArgsFrom(query: state.uri.queryParameters),
           );
         },
         routes: [
@@ -140,9 +138,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           if (extra is Map<String, Object?>) {
             map = extra;
           } else if (extra is Map) {
-            map = extra.map(
-              (key, value) => MapEntry(key.toString(), value),
-            );
+            map = extra.map((key, value) => MapEntry(key.toString(), value));
           }
           final difficultyName = map?['difficulty'] as String?;
           final styleName = map?['questionStyle'] as String?;

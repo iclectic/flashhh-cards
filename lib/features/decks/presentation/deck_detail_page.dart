@@ -195,9 +195,8 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                                   _searchController.clear();
                                   ref
                                       .read(
-                                        deckCardsControllerProvider(
-                                          deck.id,
-                                        ).notifier,
+                                        deckCardsControllerProvider(deck.id)
+                                            .notifier,
                                       )
                                       .setSearchText('');
                                   setState(() {});
@@ -208,9 +207,7 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (value) {
                         ref
-                            .read(
-                              deckCardsControllerProvider(deck.id).notifier,
-                            )
+                            .read(deckCardsControllerProvider(deck.id).notifier)
                             .setSearchText(value);
                       },
                     ),
@@ -230,9 +227,8 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                     hasScrollBody: false,
                     child: ErrorStateView(
                       message: failureFor(error).message,
-                      onRetry: () => ref.invalidate(
-                        deckCardsControllerProvider(deck.id),
-                      ),
+                      onRetry: () =>
+                          ref.invalidate(deckCardsControllerProvider(deck.id)),
                     ),
                   ),
                 ],
@@ -265,8 +261,7 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                       96,
                     ),
                     sliver: SliverList.separated(
-                      itemCount:
-                          value.cards.length + (value.hasMore ? 1 : 0),
+                      itemCount: value.cards.length + (value.hasMore ? 1 : 0),
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (context, index) {
@@ -280,9 +275,8 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
                                   ? null
                                   : () => ref
                                         .read(
-                                          deckCardsControllerProvider(
-                                            deck.id,
-                                          ).notifier,
+                                          deckCardsControllerProvider(deck.id)
+                                              .notifier,
                                         )
                                         .loadMore(),
                               child: Text(
@@ -331,9 +325,8 @@ class _DeckDetailBodyState extends ConsumerState<_DeckDetailBody> {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     }
   }
 }
@@ -353,7 +346,11 @@ class _CardTile extends ConsumerWidget {
     ].join(' · ');
     return Card(
       child: ListTile(
-        title: Text(card.question, maxLines: 2, overflow: TextOverflow.ellipsis),
+        title: Text(
+          card.question,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -405,16 +402,14 @@ class _CardTile extends ConsumerWidget {
           if (!context.mounted) {
             return;
           }
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Card duplicated.')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Card duplicated.')));
         } on AppException catch (error) {
           if (!context.mounted) {
             return;
           }
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
         }
       case _CardAction.delete:
         final confirmed = await showConfirmDialog(
@@ -433,9 +428,8 @@ class _CardTile extends ConsumerWidget {
           if (!context.mounted) {
             return;
           }
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
         }
     }
   }

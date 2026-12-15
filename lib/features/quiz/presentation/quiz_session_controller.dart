@@ -230,14 +230,16 @@ final class QuizSessionController extends AsyncNotifier<QuizSessionState> {
         .completeAttempt(current.attempt.id);
     _ticker?.cancel();
     unawaited(
-      ref.read(analyticsClientProvider).track(
-        AnalyticsEvent.quizCompleted,
-        properties: {
-          'correct': completed.correctCount,
-          'count': completed.questionCount,
-          'expired': expired,
-        },
-      ),
+      ref
+          .read(analyticsClientProvider)
+          .track(
+            AnalyticsEvent.quizCompleted,
+            properties: {
+              'correct': completed.correctCount,
+              'count': completed.questionCount,
+              'expired': expired,
+            },
+          ),
     );
     state = AsyncData(
       current.copyWith(

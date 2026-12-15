@@ -111,11 +111,13 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
                   max: FieldLimits.quizQuestionMax.toDouble(),
                   divisions: FieldLimits.quizQuestionMax - 1,
                   label: '$_count',
-                  onChanged: (value) =>
-                      setState(() => _count = value.round()),
+                  onChanged: (value) => setState(() => _count = value.round()),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text('Question style', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Question style',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -160,7 +162,10 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
-              Text('Recent results', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                'Recent results',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: AppSpacing.sm),
               switch (historyAsync) {
                 AsyncLoading() => const Text('Loading history…'),
@@ -238,14 +243,16 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
                   : now.add(Duration(seconds: timedSeconds)),
             ),
           );
-      await ref.read(analyticsClientProvider).track(
-        AnalyticsEvent.quizStarted,
-        properties: {
-          'style': _style.name,
-          'count': questions.length,
-          'timed': timedSeconds != null,
-        },
-      );
+      await ref
+          .read(analyticsClientProvider)
+          .track(
+            AnalyticsEvent.quizStarted,
+            properties: {
+              'style': _style.name,
+              'count': questions.length,
+              'timed': timedSeconds != null,
+            },
+          );
       if (!mounted) {
         return;
       }
@@ -255,9 +262,8 @@ class _QuizSetupPageState extends ConsumerState<QuizSetupPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(failureFor(error).message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failureFor(error).message)));
     } finally {
       if (mounted) {
         setState(() => _starting = false);

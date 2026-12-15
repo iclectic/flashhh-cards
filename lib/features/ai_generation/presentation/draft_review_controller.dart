@@ -93,9 +93,7 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
     final store = ref.watch(documentImportStoreProvider);
     final document = await store.findById(args.documentImportId);
     if (document == null) {
-      throw const ValidationException(
-        message: 'That import no longer exists.',
-      );
+      throw const ValidationException(message: 'That import no longer exists.');
     }
 
     await store.updateStatus(
@@ -103,7 +101,9 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
       status: DocumentImportStatus.generating,
     );
     unawaited(
-      ref.read(analyticsClientProvider).track(AnalyticsEvent.aiGenerationStarted),
+      ref
+          .read(analyticsClientProvider)
+          .track(AnalyticsEvent.aiGenerationStarted),
     );
 
     try {
@@ -152,7 +152,9 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
         errorMessage: failureFor(error).message,
       );
       unawaited(
-        ref.read(analyticsClientProvider).track(AnalyticsEvent.aiGenerationFailed),
+        ref
+            .read(analyticsClientProvider)
+            .track(AnalyticsEvent.aiGenerationFailed),
       );
       rethrow;
     }
@@ -163,7 +165,9 @@ final class DraftReviewController extends AsyncNotifier<DraftReviewState> {
     DocumentImport document,
   ) async {
     if (document.fileName.toLowerCase().endsWith('.txt')) {
-      final bytes = ref.read(pendingDocumentBytesStoreProvider).peek(document.id);
+      final bytes = ref
+          .read(pendingDocumentBytesStoreProvider)
+          .peek(document.id);
       if (bytes == null) {
         throw const DocumentException(
           message: 'Those notes are no longer available. Paste them again.',

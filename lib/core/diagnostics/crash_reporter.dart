@@ -105,10 +105,7 @@ final class RemoteCrashReporter implements CrashReporter {
         },
       );
     } catch (error, stackTrace) {
-      _logger.warning(
-        'Crash ingest failed',
-        stackTrace: stackTrace,
-      );
+      _logger.warning('Crash ingest failed', stackTrace: stackTrace);
     }
   }
 
