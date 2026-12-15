@@ -44,22 +44,41 @@ class GradeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    Widget button(RecallGrade grade) => _GradeButton(
+      grade: grade,
+      label: labels[grade]!,
+      icon: _icons[grade]!,
+      interval: intervals?[grade],
+      shortcut: showShortcuts ? '${grade.index + 1}' : null,
+      onPressed: () => onGrade(grade),
+    );
+
+    Widget row(List<RecallGrade> grades) => Row(
       children: [
-        for (final grade in RecallGrade.values) ...[
-          Expanded(
-            child: _GradeButton(
-              grade: grade,
-              label: labels[grade]!,
-              icon: _icons[grade]!,
-              interval: intervals?[grade],
-              shortcut: showShortcuts ? '${grade.index + 1}' : null,
-              onPressed: () => onGrade(grade),
-            ),
-          ),
-          if (grade != RecallGrade.easy) const SizedBox(width: AppSpacing.sm),
+        for (var i = 0; i < grades.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.sm),
+          Expanded(child: button(grades[i])),
         ],
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Four across until large text would crowd the labels; then a 2x2
+        // grid in the same left-to-right order (Again, Hard / Good, Easy).
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final perButton = (constraints.maxWidth - AppSpacing.sm * 3) / 4;
+        if (perButton >= 76 * scale) {
+          return row(RecallGrade.values);
+        }
+        return Column(
+          children: [
+            row(const [RecallGrade.again, RecallGrade.hard]),
+            const SizedBox(height: AppSpacing.sm),
+            row(const [RecallGrade.good, RecallGrade.easy]),
+          ],
+        );
+      },
     );
   }
 }
@@ -121,10 +140,14 @@ class _GradeButton extends StatelessWidget {
                     children: [
                       Icon(icon, size: 16, color: hue),
                       const SizedBox(width: 4),
-                      Text(
-                        label,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: colors.textPrimary,
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
                     ],

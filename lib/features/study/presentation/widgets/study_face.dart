@@ -150,9 +150,14 @@ class StudyFace extends StatelessWidget {
                   color: muted,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  answerSide ? 'How well did you recall it?' : 'Tap to reveal',
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                Flexible(
+                  child: Text(
+                    answerSide
+                        ? 'How well did you recall it?'
+                        : 'Tap to reveal',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
                 ),
               ],
             ),

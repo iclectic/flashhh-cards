@@ -379,7 +379,13 @@ class _RevealRow extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('Show answer'),
+                  const Flexible(
+                    child: Text(
+                      'Show answer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   if (shortcutHint) ...[
                     const SizedBox(width: AppSpacing.sm),
                     Text(

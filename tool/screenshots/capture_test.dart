@@ -315,7 +315,12 @@ Future<void> _seed(ProviderContainer container, FakeClock clock) async {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await _loadFonts();
+    // Capture as a touch device would render: no keyboard focus rings.
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+  });
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     final suffix = mode == ThemeMode.dark ? '-dark' : '';

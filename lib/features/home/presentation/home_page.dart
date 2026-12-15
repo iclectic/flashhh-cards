@@ -588,9 +588,13 @@ class _ActivityCard extends StatelessWidget {
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
-                Text(
-                  '$activeDays active ${activeDays == 1 ? 'day' : 'days'}',
-                  style: theme.textTheme.bodySmall,
+                Flexible(
+                  child: Text(
+                    '$activeDays active ${activeDays == 1 ? 'day' : 'days'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ),
                 const SizedBox(width: 2),
                 Icon(

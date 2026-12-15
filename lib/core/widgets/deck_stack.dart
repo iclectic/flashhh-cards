@@ -95,7 +95,7 @@ class DeckStack extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: AppTypography.body,
                       fontWeight: FontWeight.w700,
-                      fontSize: width * 0.11,
+                      fontSize: width * (progress! >= 0.995 ? 0.085 : 0.1),
                       color: colors.textPrimary,
                       fontFeatures: AppTypography.tabular,
                     ),
@@ -290,7 +290,8 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
         Expanded(
           child: Column(
