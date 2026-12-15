@@ -1,179 +1,217 @@
 # Flashhh architecture
 
-Flashhh is a local-first flashcard application. Phases 1–14 cover foundation through advanced study plus Phase 10 hardening. Hosted privacy, screenshot slots, gated Google/Apple sign-in, HTTP sync transport, and Drift SQLite WASM for web are wired. The product vision lives in [product-roadmap.md](product-roadmap.md).
+This document explains how Flashhh is put together. It describes the code as it stands on `main` and was last checked against the source in December 2026. For a shorter tour, start with the [README](../README.md#architecture).
 
-## What already existed
+The guiding constraint is simple: **everything that can work offline must work offline.** Decks, cards, study, quizzes and insights all run against a local SQLite database. The optional backend adds PDF text extraction, server-side drafting, crash ingest and a sync endpoint, and the app keeps working when it can't reach it.
 
-The repository contained only a title in `README.md`. There was no Flutter project, no architecture, and no application code. This document is the architecture that Phase 1 established.
+## Contents
 
-## Decisions
+- [The shape of the system](#the-shape-of-the-system)
+- [Layers and boundaries](#layers-and-boundaries)
+- [Dependency injection with Riverpod](#dependency-injection-with-riverpod)
+- [Persistence](#persistence)
+- [Navigation](#navigation)
+- [Networking and the backend](#networking-and-the-backend)
+- [Accounts and synchronisation](#accounts-and-synchronisation)
+- [Design system](#design-system)
+- [Packages](#packages)
+- [Decisions on record](#decisions-on-record)
+- [Historical notes: the build phases](#historical-notes-the-build-phases)
 
-- Feature-first layout. A feature gets `domain`, `data`, and `presentation` only when that feature has something real in that layer.
-- Riverpod is the composition root (`lib/app/dependencies.dart`). Providers are written by hand. `riverpod_generator` was skipped so the graph stays readable next to the Freezed and Drift generators that already run.
-- Drift (SQLite) is the offline store. Repository interfaces stay free of Drift types so a sync implementation can sit beside the local one later.
-- The app opens on a local guest account. Authentication must not block someone from creating decks. Email / Google / Apple linking upgrades that same UUID row. Provider buttons appear only when dart-defines configure them.
-- Identifiers are UUID v4. Timestamps stored in the database are UTC. “Today” and streaks use the device’s local calendar.
-- Decks and cards are soft-deleted (`deletedAt`) so a future sync can propagate deletions. `cardCount` is computed from living cards.
-- Scheduling columns exist so a spaced-repetition algorithm can be added without a redesign. No scheduler writes them yet. Ease is stored as integer thousandths (`easeFactorMillis`, default 2500) and exposed as `easeFactor` 2.5. That matches SM-2. FSRS would be a later schema migration if we choose it over SM-2.
-- The client never holds an AI provider key. `HttpAiFlashcardGenerator` and `HttpDocumentTextExtractor` call the Flashhh API. `HeuristicAiFlashcardGenerator` drafts cards on-device when the API is unreachable (notes path).
-- Web uses Drift SQLite WASM (`web/sqlite3.wasm` + `web/drift_worker.js`) via `DriftWebOptions`. Native builds still use the application-support directory.
+## The shape of the system
 
-## Folder structure
-
-```
-lib/
-  app/                  composition: config, theme, router, providers
-  core/
-    analytics/          provider-neutral event interface
-    errors/             AppException and user-facing AppFailure
-    networking/         HTTPS API client, no embedded secrets
-    storage/            Drift database, preferences, secure token store
-    utilities/          clock, ids, logging, database guard
-    validation/         shared length and text rules
-    widgets/            loading, empty, error, dialog, responsive shell
-  features/
-    authentication/     guest account, email link, secure session store
-    decks/              deck model, validation, repository, list/detail/form UI
-    flashcards/         card model, validation, repository, form + deck card list
-    study/              due policy, streak, SM-2, session repo, study UI
-    ai_generation/      import, HTTP + heuristic generation, draft review
-    sync/               outbox queue, HTTP transport, sync worker
-    quiz/               exam-mode quizzes, attempts, answers
-    insights/           weak tags/cards, calendar, retention, next actions
-backend/                Express extract + generate API (optional OpenAI)
-    onboarding/
-    home/
-    settings/
+```mermaid
+flowchart TB
+    subgraph App["Flutter app"]
+        direction LR
+        P["Presentation<br/>pages, widgets, AsyncNotifier controllers"]
+        D["Domain<br/>Freezed models, policies, pure services"]
+        DA["Data<br/>Drift repositories, Dio clients"]
+        P --> D
+        P --> DA
+        DA --> D
+    end
+    DA --> DB[("SQLite<br/>native file, or WebAssembly on web")]
+    DA --> SS[("Platform secure storage")]
+    DA -- "HTTPS" --> API["Flashhh API<br/>Express 5 on Node.js"]
+    API -. "only with OPENAI_API_KEY" .-> OAI["OpenAI chat completions"]
 ```
 
-## Models
+| Runs on the device | Runs on the API |
+| :-- | :-- |
+| Decks, cards, study, quizzes, insights, settings | PDF text extraction with `pdf-parse` |
+| Document name, type and size checks before upload | Card drafting through OpenAI or a heuristic |
+| Validation of every generated draft | Crash log ingest (logged, not stored) |
+| On-device drafting from notes | Sync push and pull (held in memory) |
+| Session tokens in secure storage | |
 
-| Model | Role |
-| --- | --- |
-| `UserAccount` | Local owner. `AuthProvider` is `guest`, `email`, `google`, or `apple`. |
-| `AuthSession` | Access/refresh tokens kept in secure storage, never SQLite. |
-| `SyncOutboxEntry` | Pending upsert/delete for a future sync endpoint. |
-| `QuizAttempt` / `QuizAnswer` | Exam-mode sitting and each scored response. |
-| `Deck` | Name, description, owner, timestamps, computed `cardCount`. |
-| `Flashcard` | Question, answer, tags, difficulty, source (`manual`, `pdf`, `ai_generated`), review counters, SM-2 fields. |
-| `StudySession` / `ReviewResult` | A sitting and one graded recall (`again`, `hard`, `good`, `easy`). |
-| `DeckProgress` / `DashboardSnapshot` | Due today, studied today, streak, per-deck progress. |
-| `DocumentImport` | Metadata only. File bytes are not stored. |
-| `GenerationUsageRecord` | Generations, document size, tokens, estimated cost, failures. |
-| `GeneratedFlashcardDraft` | Untrusted model output after validation. |
+## Layers and boundaries
 
-JSON uses camelCase. Multi-word enums use snake_case on the wire (`ai_generated`) and `.name` in SQLite (`aiGenerated`).
+Code is grouped by feature under `lib/features/`. Inside a feature, `domain`, `data` and `presentation` folders exist only where the feature has something real to put in them.
 
-## AI and PDF pipeline
+**Domain** code is plain Dart. It holds Freezed models, validators and the logic that matters most: `Sm2Scheduler`, `DuePolicy`, `StreakCalculator`, `ClozeParser`, `IntervalPreview`, `QuizQuestionBuilder`, `QuizAnswerGrader`, `GeneratedFlashcardValidator` and `GenerationPipeline`. It imports neither Flutter widgets nor Drift, so it can be unit tested without a device or a database.
 
-The Flutter app selects and validates a PDF (or accepts pasted notes), keeps bytes only in an in-memory pending store, then runs `GenerationPipeline`. PDFs upload to the backend for extraction; notes chunk on-device. Generation prefers the HTTPS API and falls back to the local heuristic.
+**Data** code implements the repository interfaces declared in the domain. `DriftDeckRepository`, `DriftFlashcardRepository`, `DriftStudyRepository`, `DriftQuizRepository` and `DriftSyncOutboxRepository` own every SQL query. `HttpAiFlashcardGenerator`, `HttpDocumentTextExtractor` and `HttpSyncTransport` own every network call. Repository interfaces use domain types only, so nothing above this layer knows SQLite exists.
 
+**Presentation** code holds pages and Riverpod controllers. Controllers turn user intent into repository and domain calls, and expose immutable state for widgets to render. For example, `StudySessionController` loads a queue, tracks the reveal and typed-answer state, and calls `StudyRepository.gradeCard`. It never computes an interval itself.
+
+Two separations are worth calling out:
+
+- **Scheduling is independent of the interface.** The only code that writes `easeFactorMillis`, `intervalDays`, `repetitions`, `lapses` and `nextReviewAt` is `DriftStudyRepository.gradeCard`, which calls `Sm2Scheduler` inside a database transaction. Cram sessions take a different branch and leave those fields untouched.
+- **Quizzes and reviews never mix.** Quiz answers go to `quiz_answers` through `DriftQuizRepository`, and nothing in the quiz feature calls the scheduler. The two histories meet only in `InsightsReader`, which reads both.
+
+## Dependency injection with Riverpod
+
+`lib/app/dependencies.dart` is the composition root. Every long-lived service (the database, clock, ID generator, logger, API client, repositories, generators, sync worker and auth service) is a hand-written `Provider`. Screens use `AsyncNotifierProvider` controllers, several of them `autoDispose` and `family` so that state belongs to one deck, session or attempt.
+
+```mermaid
+flowchart LR
+    CFG["appConfigProvider"] --> DIO["dioProvider"] --> API["apiClientProvider"]
+    DB["appDatabaseProvider"] --> REPO["deck, card, study,<br/>quiz and outbox repositories"]
+    CLK["clockProvider"] --> REPO
+    IDS["idGeneratorProvider"] --> REPO
+    API --> GEN["generationPipelineProvider"]
+    REPO --> CTRL["page controllers"]
+    GEN --> CTRL
+    API --> SYNC["syncWorkerProvider"]
+    REPO --> SYNC
 ```
-PDF or notes
-  → validate on the device
-  → pending bytes in memory (never SQLite)
-  → PDF: POST /v1/documents/extract
-  → notes: chunk locally
-  → POST /v1/flashcards/generate (or heuristic fallback)
-  → client validator drops junk
-  → draft review: edit / remove
-  → save into a chosen deck (source = pdf | ai_generated)
-```
 
-Generation settings: card count, difficulty (`beginner`, `intermediate`, `advanced`), and style (`factual_recall`, `conceptual_understanding`, `mixed`). The response must be a `flashcards` array of objects with question, answer, difficulty, and an optional source reference. The client validator drops empty, oversized, duplicate, and unknown-difficulty cards. Drafts are never auto-saved into a deck.
+Because the whole graph hangs off a handful of root providers, tests override just those. `test/support/pump_app.dart` replaces the database with in-memory SQLite, the clock with a fixed time, IDs with a sequence and analytics with a no-op. The rest of the real graph then runs unchanged.
 
-Uploaded bytes are temporary. After save or discard, pending bytes are cleared. `DocumentImport` rows store metadata only.
+Providers are written by hand rather than with `riverpod_generator`. That was a deliberate choice, made so the dependency graph stays readable alongside the Drift and Freezed generators that already run.
 
-## Flutter and the backend
+## Persistence
 
-| Flutter | Backend |
-| --- | --- |
-| Decks, cards, study, statistics, settings | PDF text extraction and OCR |
-| Offline reads and writes | Prompting, structured output, deduplication |
-| Review of generated drafts | Provider credentials |
-| Document size and type checks before upload | Auth on generation routes, rate limits, usage accounting |
-| Secure storage for future session tokens | Deleting temporary files after the job |
+`AppDatabase` (`lib/core/storage/database/`) is a Drift database at **schema version 4**. On native platforms it opens a file in the application support directory. On the web, `DriftWebOptions` loads `web/sqlite3.wasm` and `web/drift_worker.js`.
 
-The default base URL is `https://api.flashhh.app`. Override with `--dart-define=API_BASE_URL=...`. Development may use `http://localhost` or `http://127.0.0.1` against `backend/`. Every other environment requires HTTPS, and URLs must not contain credentials. Auth on generation routes lands in Phase 9.
+| Table | Holds |
+| :-- | :-- |
+| `users` | The local account: guest, or linked by email, Google or Apple |
+| `decks` | Name, description, owner, timestamps, soft-delete marker |
+| `flashcards` | Question, answer, card type, difficulty, source, SM-2 fields, soft-delete marker |
+| `flashcard_tags` | Up to eight normalised tags per card |
+| `study_sessions` | One sitting, its mode (`review` or `cram`) and grade counts |
+| `review_results` | One graded recall, with previous and new interval and time taken |
+| `quiz_attempts`, `quiz_answers` | One exam sitting and each scored answer |
+| `document_imports` | Import metadata: name, size, hash, status. **Never the file** |
+| `generation_usage_records` | Per-generation counts, sizes, token usage and failures. The table and its store exist, but the pipeline does not write to them yet |
+| `app_preferences` | Theme, onboarding and similar settings |
+| `sync_outbox_entries` | Pending upserts and deletes awaiting push |
+
+Indexes cover the hot paths: cards by deck and by due date, reviews by time and by card, quiz attempts by start time and deck, and outbox entries by creation time and entity.
+
+**Integrity.** Migrations are additive (`createTable` and `addColumn` only), so upgrading never drops data. Multi-row writes such as grading, recording a quiz answer and deleting a deck with its cards run inside transactions. Deletes are soft (`deletedAt`), and card counts are computed from living rows. Identifiers are UUID v4, and stored timestamps are UTC. "Today", streaks and calendars use the device's local date.
+
+**Conventions.** Ease is stored as integer thousandths (`easeFactorMillis`, 2500 meaning 2.5) to avoid floating-point drift. Enums are stored by `.name` in SQLite (`aiGenerated`) and in snake case on the wire (`ai_generated`). JSON uses camel case.
+
+Generated code (`*.g.dart`, `*.freezed.dart`) is committed. Regenerate it with `dart run build_runner build --delete-conflicting-outputs` after changing a table or model.
+
+## Navigation
+
+GoRouter routes are declared in `lib/app/router/`. The redirect is the pure function `redirectFor`. While onboarding state is loading it sends you to `/splash`. Until onboarding is complete it sends you to `/onboarding`. After that, it moves you on from either to `/`. Because it is pure, it is unit tested directly in `test/unit/redirect_test.dart`.
+
+| Route | Screen |
+| :-- | :-- |
+| `/splash`, `/onboarding`, `/` | Start-up, first run, home |
+| `/decks`, `/decks/new`, `/decks/:deckId`, `/decks/:deckId/edit` | Deck library, form and detail |
+| `/decks/:deckId/cards/new`, `/decks/:deckId/cards/:cardId/edit` | Card editor |
+| `/study`, `/study/:deckId` | Study. Query `mode=cram` for cram and `typed=1` for typed answers |
+| `/quiz`, `/quiz?deckId=…`, `/quiz/:attemptId` | Quiz setup, history and the exam itself |
+| `/import`, `/import/notes`, `/import/:importId/review` | PDF import, notes import, draft review |
+| `/insights` | Insights |
+| `/settings`, `/settings/privacy` | Settings and the bundled privacy policy |
+
+Page transitions are defined once in `lib/app/theme/flash_page_transitions.dart`.
+
+## Networking and the backend
+
+`ApiClient` wraps a single Dio instance with a 15-second connect timeout. `dio_exception_mapper.dart` turns transport errors into `AppException` subclasses with messages fit for people. `AppConfig` validates every URL at start-up. Staging and production require HTTPS, URLs may not contain credentials, and plain HTTP is accepted only for `localhost` and `127.0.0.1` in development.
+
+The backend (`backend/src/server.js`) is a single Express 5 application:
+
+| Method and path | Behaviour |
+| :-- | :-- |
+| `GET /health` | Liveness, and whether an OpenAI key is configured |
+| `POST /v1/documents/extract` | Multipart PDF upload held in memory by `multer`. Text is extracted with `pdf-parse` and split into sections of about 900 characters. If fewer than 40 characters come out, a placeholder section is returned with `usedOcr: true`. That flag marks a thin result; **no OCR is performed** |
+| `POST /v1/flashcards/generate` | Sections plus count, difficulty and style in, `{ flashcards: [...] }` and the generator name out |
+| `POST /v1/diagnostics/crash` | Logs a truncated error type and message as one JSON line and returns 204 |
+| `POST /v1/sync/push`, `GET /v1/sync/pull` | Need a bearer token and an `X-Flashhh-User-Id` header. Entries are kept in memory, per user, up to 200 per push |
+
+Generation routes have no authentication or rate limiting, and the sync routes check only that a token is present. See [privacy-and-security.md](privacy-and-security.md) before deploying the API anywhere public.
+
+The generation pipeline is described in [ai-generation.md](ai-generation.md).
+
+## Accounts and synchronisation
+
+Flashhh opens on a local guest account, seeded on first launch. Linking an email, or signing in with Google or Apple when configured, upgrades **that same row** in place, so no data moves and nothing is lost. `LocalAuthService` then mints a session on the device and stores it with `flutter_secure_storage`. There is no server-side account service yet. The Google and Apple buttons use the platform SDKs to obtain a name and email, and are hidden unless `GOOGLE_SIGN_IN_CLIENT_ID` or `APPLE_SIGN_IN_ENABLED` is set.
+
+Every deck, card and account write also enqueues a `sync_outbox_entries` row. When you press **Sync now** in Settings, `SyncWorker.runOnce` takes up to 100 pending rows and pushes them with `HttpSyncTransport`, then marks accepted rows as processed. Failures are recorded on the row and retried on the next run. It does nothing when there is no session or when `CLOUD_SYNC_ENABLED` is false. The transport implements `pull`, but the app does not call it yet.
+
+## Design system
+
+Tokens live in `lib/app/theme/`: `app_colors.dart` (palette, deck hues, the `FlashhhColors` theme extension, shadows), `app_typography.dart`, `app_spacing.dart`, `app_radius.dart` and `app_motion.dart` (curves, durations and the reduced-motion check). Shared building blocks such as `Pressable`, `Entrance`, `AnimatedNumber`, `ProgressRing`, `DeckStack` and the empty, error and loading views live in `lib/core/widgets/`. The reasoning behind the visual and motion choices is written up in [redesign/README.md](redesign/README.md).
 
 ## Packages
 
 | Package | Why it is here |
-| --- | --- |
-| `flutter_riverpod` | Explicit, testable state and dependency injection. |
-| `go_router` | Declarative routes and a pure redirect function. |
-| `drift`, `drift_flutter`, `path_provider` | Typed SQLite with migrations and reactive queries. |
-| `freezed_annotation`, `json_annotation` | Immutable models and JSON. |
-| `uuid` | Sync-friendly identifiers. |
-| `dio` | Timeouts and a single place to map HTTP failures. |
-| `flutter_secure_storage` | Future tokens, not preferences. |
-| `build_runner`, `drift_dev`, `freezed`, `json_serializable` | Code generation. |
-| `mocktail` | Test doubles. |
-| `flutter_secure_storage_platform_interface` | In-memory secure-storage tests. |
+| :-- | :-- |
+| `flutter_riverpod` | State management and dependency injection |
+| `go_router` | Declarative routes and a testable redirect |
+| `drift`, `drift_flutter`, `path_provider` | Typed SQLite with migrations and reactive queries |
+| `freezed_annotation`, `json_annotation` | Immutable models and JSON |
+| `uuid` | Identifiers that can be created offline |
+| `dio` | HTTP with timeouts and one place to map failures |
+| `flutter_secure_storage` | Session tokens |
+| `file_picker` | Choosing PDFs and text files |
+| `connectivity_plus` | The offline banner on import screens |
+| `url_launcher` | Opening the hosted privacy policy |
+| `google_sign_in`, `sign_in_with_apple` | Optional social linking |
+| `build_runner`, `drift_dev`, `freezed`, `json_serializable` | Code generation (development only) |
+| `mocktail`, `flutter_secure_storage_platform_interface` | Test doubles (development only) |
 
-Not added yet: sign-in SDKs (Google/Apple), a vendor Sentry/Crashlytics adapter (optional `CRASH_INGEST_URL` + backend ingest is wired), and `riverpod_generator`.
+The backend depends on `express`, `multer` and `pdf-parse`, and uses Node's built-in `fetch` and test runner.
 
-## Phases
+## Decisions on record
 
-1. Foundation. Done.
-2. Deck screens: create, rename, delete. Done.
-3. Card screens: create, edit, delete, duplicate, search, tags. Done (move/filter polish can follow).
-4. Study UI: reveal, grade, session statistics. Done.
-5. Spaced repetition (SM-2). Done — scheduling stays out of the widgets.
-6. PDF pick and validation. Done (extraction/generation wait on the backend).
-7. Backend service and provider abstraction. Structured output only. Done.
-8. Generation progress, draft review, save into a deck. Done.
-9. Email link + sync outbox + HTTP sync transport. Guest mode remains. Google/Apple gated by dart-defines. Done.
-10. Accessibility, performance, security, and store hardening. Done (device screenshot captures remain before store submit).
-11. Quizzes from a deck (MCQ / short answer / timed) with stored results. Done.
-12. Insights: weak tags/cards, study calendar, retention, next actions. Done.
-13. Text/note import polish — largely covered by Phases 7–8 notes path.
-14. Advanced study: cloze, reverse, cram, typed answers. Done.
+These were written down when the foundation was laid and still hold:
 
-## Phase 1 behaviour
+- Feature-first layout, with layers only where needed.
+- Riverpod as the composition root, with providers written by hand.
+- Repository interfaces free of Drift types, so a remote implementation can sit beside the local one.
+- Authentication must never block someone from creating a deck; the guest account is permanent until linked.
+- UUID v4 identifiers, UTC storage and local-calendar "today".
+- Soft deletes, so deletions can be synchronised.
+- SM-2 rather than FSRS. Moving to FSRS later would be a schema migration.
+- The client never holds an AI provider key.
+- Generated drafts are never saved without a person's approval.
 
-Routes: `/splash`, `/onboarding`, `/`, `/settings`. Onboarding is stored. The home screen reads real due, studied-today, streak, and deck-progress figures. With no decks it shows an empty state. Settings switches system, light, and dark theme.
+## Historical notes: the build phases
 
-## Phase 2 behaviour
+Flashhh was built in numbered phases between September and December 2026. The phase numbers still appear in commit messages, so here is what each one delivered. The [changelog](../CHANGELOG.md) links each phase to its commit.
 
-Routes: `/decks`, `/decks/new`, `/decks/:deckId`, `/decks/:deckId/edit`. Home offers a New deck action and opens deck detail from progress tiles. Soft-delete confirms before removing a deck and its cards.
+<details>
+<summary>Phase summary</summary>
 
-## Phase 3 behaviour
+| Phase | Delivered |
+| :-- | :-- |
+| 1 | Project foundation, database, guest account, onboarding, theme settings |
+| 2 | Deck creation, renaming and deletion |
+| 3 | Card creation, editing, duplication, deletion, search and tags |
+| 4 and 5 | Study sessions and the SM-2 scheduler |
+| 6 | PDF selection and validation, metadata only |
+| 7 and 8 | The API, notes import, the generation pipeline and draft review |
+| 9 | Email linking and the sync outbox |
+| 10 | Accessibility labels, pagination, the offline banner and the privacy screen |
+| 11 | Quizzes with stored results |
+| 12 | Insights |
+| 13 | Notes import polish, which was largely absorbed into phases 7 and 8 |
+| 14 | Cloze, reverse, cram and typed-answer study |
 
-Routes: `/decks/:deckId/cards/new`, `/decks/:deckId/cards/:cardId/edit`. Deck detail lists cards with search, add, edit, duplicate, and delete. Tags are comma-separated on the form. Move-between-decks UI is deferred; the repository already supports `move`.
+Later work (store polish, platform groundwork and the redesign) was not numbered.
 
-## Phases 4–5 behaviour
+</details>
 
-Routes: `/study`, `/study/:deckId`. A session loads due cards, reveals the answer, grades Again/Hard/Good/Easy, writes `ReviewResults`, updates SM-2 fields on the card, and shows a summary. Home offers “Study due cards” when anything is due; deck detail offers “Study deck”.
+### Corrections to earlier versions of this document
 
-## Phase 6 behaviour
-
-Route: `/import`. The person picks a PDF; the client validates name/type/size and stores **metadata only** (`DocumentImport`). Status becomes `readyForGeneration`.
-
-## Phases 7–8 behaviour
-
-`backend/` exposes extract + generate. The app uploads PDF bytes only for the job, reviews drafts, and saves approved cards. Paste-notes use the same draft review path and can draft offline via the heuristic generator.
-
-## Phase 9 behaviour
-
-Settings shows Account and Sync. Linking email / Google / Apple upgrades the guest row in place and stores a local session in secure storage. Provider buttons appear only when configured. Deck, card, and account writes enqueue `sync_outbox` rows. `SyncWorker` + `HttpSyncTransport` push to `POST /v1/sync/push` when signed in.
-
-## Phase 11 behaviour
-
-Routes: `/quiz`, `/quiz/:attemptId`. Home and deck detail offer quiz entry points. Setup chooses deck, question count, style (MCQ / short answer / mixed), and an optional whole-quiz timer. Answers and scores persist in `quiz_attempts` / `quiz_answers`. Quiz grades do not change SM-2 scheduling.
-
-## Phase 12 behaviour
-
-Route: `/insights`. Aggregates recent reviews and quiz answers into weak tags/cards, a 28-day activity calendar, retention bars, and actionable next steps (study due, focus a weak tag, take a quiz).
-
-## Phase 14 behaviour
-
-Flashcards store `cardType` (`basic` | `cloze` | `reverse`). Cloze questions use Anki-style `{{c1::text}}` markup; study blanks the deletions and derives typed expected answers from them. Reverse cards show answer first. Study sessions store `mode` (`review` | `cram`); cram loads living cards and writes review rows without SM-2 updates. Query params: `/study?mode=cram`, `/study/:deckId?typed=1`.
-
-## Phase 10 behaviour
-
-Study and quiz progress bars expose labeled semantics; loading views are live regions. Deck detail can load more than the first 50 cards. Import screens show an offline banner via `connectivity_plus`. Settings → Privacy loads `docs/store/privacy-policy.md` and links the hosted GitHub Pages URL. Store checklist lives in `docs/store/`.
-
-## Store polish behaviour
-
-Launcher icons and splash use the Flashhh teal flashcard mark. `CrashReporter` logs locally and, when `CRASH_INGEST_URL` is set, POSTs scrubbed diagnostics to the backend (`POST /v1/diagnostics/crash`). CI runs Flutter analyze/test and backend tests on push and pull requests. Docs deploy to GitHub Pages. Screenshot placeholders live under `docs/store/screenshots/`.
+Earlier revisions said that the API performs OCR on image-only PDFs, that generation routes have authentication, rate limits and usage accounting on the server, and that no scheduler writes the SM-2 fields. None of these matches the current code. OCR is not implemented, the server has no authentication, rate limiting or usage accounting (the device has a `generation_usage_records` table and store, but nothing writes to them yet), and `DriftStudyRepository` has applied SM-2 since phase 5.

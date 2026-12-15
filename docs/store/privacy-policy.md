@@ -1,6 +1,6 @@
 # Flashhh privacy policy
 
-Last updated: 10 December 2026 (Europe/London).
+Last updated: 15 December 2026 (Europe/London).
 
 Flashhh is a local-first study app. The hosted HTML copy of this policy is at
 the GitHub Pages URL configured in `AppInfo.privacyPolicyUrl`. Replace the
@@ -17,15 +17,18 @@ contact line before a public release.
 
 ## What may leave the device
 
-- PDF bytes and paste-notes leave the device only when you start a generation
+- PDF bytes and pasted notes leave the device only when you start a generation
   job. The API keeps them only for that job; the app does not retain PDF bytes
-  after upload.
+  after upload. If the API operator has configured an AI provider (currently
+  OpenAI), the extracted or pasted text, up to 12,000 characters per job, is
+  sent to that provider to draft cards. Without one, drafting happens on the
+  API or on your device.
 - When cloud sync is enabled and you are signed in, queued deck and card
   changes may sync to the Flashhh API over HTTPS.
 - Analytics events, when enabled, never include question text, answers, emails,
   tokens, or file contents.
 - Optional crash reports send scrubbed diagnostics (error type, truncated
-  message) — never card content or tokens.
+  message), never card content or tokens.
 
 ## Your choices
 
@@ -37,4 +40,4 @@ contact line before a public release.
 
 ## Contact
 
-privacy@flashhh.app (placeholder — update before store submission)
+privacy@flashhh.app (placeholder: update before store submission)
