@@ -104,20 +104,23 @@ app.post('/v1/flashcards/generate', async (req, res) => {
       });
     }
 
+    // Keep generation cost and prompt size bounded even if a client asks for more.
+    const cardCount = Math.max(1, Math.min(40, Number(desiredCount) || 12));
+
     const apiKey = process.env.OPENAI_API_KEY;
     let payload;
     if (apiKey) {
       payload = await generateWithOpenAi({
         apiKey,
         sections: normalizedSections,
-        desiredCount,
+        desiredCount: cardCount,
         difficulty,
         questionStyle,
       });
     } else {
       payload = generateFlashcards({
         sections: normalizedSections,
-        desiredCount,
+        desiredCount: cardCount,
         difficulty,
         questionStyle,
       });
@@ -143,7 +146,6 @@ app.post('/v1/flashcards/generate', async (req, res) => {
       error: {
         code: 'generate_failed',
         message: 'Flashcards could not be generated right now.',
-        detail: error.detail,
       },
     });
   }
