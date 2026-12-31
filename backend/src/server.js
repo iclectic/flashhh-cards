@@ -3,10 +3,12 @@ import multer from 'multer';
 import { PDFParse } from 'pdf-parse';
 import { generateFlashcards, sectionsFromText } from './heuristic.js';
 import { generateWithOpenAi } from './openai.js';
+import { createRateLimiter } from './rate_limit.js';
 import { createSyncStore, readBearerUser } from './sync_store.js';
 
 const app = express();
 const syncStore = createSyncStore();
+const expensiveRouteLimit = createRateLimiter();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -24,7 +26,7 @@ app.get('/health', (_req, res) => {
   });
 });
 
-app.post('/v1/documents/extract', upload.single('file'), async (req, res) => {
+app.post('/v1/documents/extract', expensiveRouteLimit, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -69,7 +71,7 @@ app.post('/v1/documents/extract', upload.single('file'), async (req, res) => {
   }
 });
 
-app.post('/v1/flashcards/generate', async (req, res) => {
+app.post('/v1/flashcards/generate', expensiveRouteLimit, async (req, res) => {
   try {
     const {
       documentImportId,
@@ -212,6 +214,10 @@ export function createApp() {
 
 export function resetSyncStoreForTests() {
   syncStore.clear();
+}
+
+export function resetRateLimitForTests() {
+  expensiveRouteLimit.reset();
 }
 
 const port = Number(process.env.PORT || 8080);

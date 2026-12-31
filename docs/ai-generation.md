@@ -122,7 +122,7 @@ The full picture is in [privacy-and-security.md](privacy-and-security.md).
 ## Not built yet
 
 - OCR for scanned PDFs.
-- Authentication, rate limiting and cost caps on the generation routes.
+- Authentication and cost caps on the generation routes. A per-client in-memory rate limit is in place.
 - Writing `generation_usage_records`. The table and store exist, but nothing records generations yet.
 - Showing the `sourceReference` of a draft on the saved card.
 - Using the response's `generator` field to tell model drafts from server-heuristic drafts on the review screen.

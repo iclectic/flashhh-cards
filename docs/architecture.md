@@ -138,7 +138,7 @@ The backend (`backend/src/server.js`) is a single Express 5 application:
 | `POST /v1/diagnostics/crash` | Logs a truncated error type and message as one JSON line and returns 204 |
 | `POST /v1/sync/push`, `GET /v1/sync/pull` | Need a bearer token and an `X-Flashhh-User-Id` header. Entries are kept in memory, per user, up to 200 per push |
 
-Generation routes have no authentication or rate limiting, and the sync routes check only that a token is present. See [privacy-and-security.md](privacy-and-security.md) before deploying the API anywhere public.
+Generation routes have a per-client in-memory rate limit and no authentication, and the sync routes check only that a token is present. See [privacy-and-security.md](privacy-and-security.md) before deploying the API anywhere public.
 
 The generation pipeline is described in [ai-generation.md](ai-generation.md).
 
@@ -214,4 +214,4 @@ Later work (store polish, platform groundwork and the redesign) was not numbered
 
 ### Corrections to earlier versions of this document
 
-Earlier revisions said that the API performs OCR on image-only PDFs, that generation routes have authentication, rate limits and usage accounting on the server, and that no scheduler writes the SM-2 fields. None of these matches the current code. OCR is not implemented, the server has no authentication, rate limiting or usage accounting (the device has a `generation_usage_records` table and store, but nothing writes to them yet), and `DriftStudyRepository` has applied SM-2 since phase 5.
+Earlier revisions said that the API performs OCR on image-only PDFs, that generation routes have authentication, rate limits and usage accounting on the server, and that no scheduler writes the SM-2 fields. None of these matches the current code. OCR is not implemented, the server has no authentication or usage accounting (the device has a `generation_usage_records` table and store, but nothing writes to them yet), extract and generate share a per-client in-memory rate limit, and `DriftStudyRepository` has applied SM-2 since phase 5.

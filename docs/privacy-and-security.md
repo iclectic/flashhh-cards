@@ -72,7 +72,7 @@ These are real limitations of the current code. Be clear about them before deplo
 
 - **Account linking is not authentication.** Email addresses are not verified. Session tokens are random values minted on the device. Google and Apple sign-in obtain a name and email from the platform SDK, but no token is checked by a server.
 - **The sync API trusts its callers.** `POST /v1/sync/push` and `GET /v1/sync/pull` accept any non-empty bearer token, together with a user ID header. Anyone who can reach the server can read or write any user's entries. The store is in memory and is lost on restart.
-- **Generation routes are open.** There is no authentication, rate limiting or cost cap on `/v1/documents/extract` or `/v1/flashcards/generate`. A public deployment with an OpenAI key could be abused.
+- **Generation routes are open.** `/v1/documents/extract` and `/v1/flashcards/generate` have a per-client in-memory rate limit, but no authentication or cost cap. A public deployment with an OpenAI key could still be abused.
 - **No encryption at rest beyond the platform's.** The SQLite file is protected by the operating system's app sandbox and device encryption, not by Flashhh.
 - **Third-party processing.** If the server has an OpenAI key, up to 12,000 characters of your source material are sent to OpenAI for each generation. The user-facing privacy policy should say so before any public release.
 - **Hosted policy.** The most recent GitHub Pages deployment run failed, so the hosted policy URL may not be live. The app bundles its own copy.
