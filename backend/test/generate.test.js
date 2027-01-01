@@ -80,3 +80,84 @@ test('generate clamps desiredCount and omits provider error details', async () =
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('generate caps source text before calling the model', async () => {
+  const app = createApp();
+  const { server, port } = await listen(app);
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousFetch = globalThis.fetch;
+  const previousMaxChars = process.env.MAX_GENERATE_CHARS;
+  process.env.OPENAI_API_KEY = 'test-key';
+  process.env.MAX_GENERATE_CHARS = '80';
+
+  let capturedPrompt = '';
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('api.openai.com')) {
+      const body = JSON.parse(String(options.body));
+      capturedPrompt = body.messages?.[1]?.content || '';
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  flashcards: [
+                    {
+                      question: 'What is capped?',
+                      answer: 'The source text.',
+                      difficulty: 'easy',
+                      sourceReference: 'section-1',
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      };
+    }
+    return previousFetch(url, options);
+  };
+
+  try {
+    const generated = await fetch(`http://127.0.0.1:${port}/v1/flashcards/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sections: [
+          {
+            reference: 'section-1',
+            text: `${'A'.repeat(60)}KEEP_THIS_PREFIX_VISIBLE`,
+          },
+          {
+            reference: 'section-2',
+            text: 'THIS_TAIL_MUST_NOT_REACH_THE_MODEL_BECAUSE_THE_CAP_IS_80',
+          },
+        ],
+      }),
+    });
+    assert.equal(generated.status, 200);
+    assert.match(capturedPrompt, /A{10}/);
+    assert.equal(
+      capturedPrompt.includes('THIS_TAIL_MUST_NOT_REACH_THE_MODEL'),
+      false,
+    );
+    const source = capturedPrompt.split('Source material:\n')[1] || '';
+    const sourceChars = source.replace(/\[[^\]]+\]\n/g, '').replace(/\n\n/g, '');
+    assert.ok(sourceChars.length <= 80);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) {
+      delete process.env.OPENAI_API_KEY;
+    } else {
+      process.env.OPENAI_API_KEY = previousKey;
+    }
+    if (previousMaxChars === undefined) {
+      delete process.env.MAX_GENERATE_CHARS;
+    } else {
+      process.env.MAX_GENERATE_CHARS = previousMaxChars;
+    }
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

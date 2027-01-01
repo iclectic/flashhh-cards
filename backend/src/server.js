@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { PDFParse } from 'pdf-parse';
+import { boundGenerationSections } from './generate_limits.js';
 import { generateFlashcards, sectionsFromText } from './heuristic.js';
 import { generateWithOpenAi } from './openai.js';
 import { createRateLimiter } from './rate_limit.js';
@@ -106,7 +107,16 @@ app.post('/v1/flashcards/generate', expensiveRouteLimit, async (req, res) => {
       });
     }
 
-    // Keep generation cost and prompt size bounded even if a client asks for more.
+    // Keep generation cost and prompt size bounded even if a client sends more.
+    const boundedSections = boundGenerationSections(normalizedSections);
+    if (boundedSections.length === 0) {
+      return res.status(400).json({
+        error: {
+          code: 'empty_sections',
+          message: 'The document did not contain enough text to draft cards.',
+        },
+      });
+    }
     const cardCount = Math.max(1, Math.min(40, Number(desiredCount) || 12));
 
     const apiKey = process.env.OPENAI_API_KEY;
@@ -114,14 +124,14 @@ app.post('/v1/flashcards/generate', expensiveRouteLimit, async (req, res) => {
     if (apiKey) {
       payload = await generateWithOpenAi({
         apiKey,
-        sections: normalizedSections,
+        sections: boundedSections,
         desiredCount: cardCount,
         difficulty,
         questionStyle,
       });
     } else {
       payload = generateFlashcards({
-        sections: normalizedSections,
+        sections: boundedSections,
         desiredCount: cardCount,
         difficulty,
         questionStyle,

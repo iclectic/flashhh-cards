@@ -134,11 +134,11 @@ The backend (`backend/src/server.js`) is a single Express 5 application:
 | :-- | :-- |
 | `GET /health` | Liveness, and whether an OpenAI key is configured |
 | `POST /v1/documents/extract` | Multipart PDF upload held in memory by `multer`. Text is extracted with `pdf-parse` and split into sections of about 900 characters. If fewer than 40 characters come out, a placeholder section is returned with `usedOcr: true`. That flag marks a thin result; **no OCR is performed** |
-| `POST /v1/flashcards/generate` | Sections plus count, difficulty and style in, `{ flashcards: [...] }` and the generator name out |
+| `POST /v1/flashcards/generate` | Sections plus count, difficulty and style in, `{ flashcards: [...] }` and the generator name out. `desiredCount` is clamped to 1–40, and the source is capped at 40 sections and 12,000 characters |
 | `POST /v1/diagnostics/crash` | Logs a truncated error type and message as one JSON line and returns 204 |
 | `POST /v1/sync/push`, `GET /v1/sync/pull` | Need a bearer token and an `X-Flashhh-User-Id` header. Entries are kept in memory, per user, up to 200 per push |
 
-Generation routes have a per-client in-memory rate limit and no authentication, and the sync routes check only that a token is present. See [privacy-and-security.md](privacy-and-security.md) before deploying the API anywhere public.
+Generation routes have a per-client in-memory rate limit, a generate input cap and no authentication, and the sync routes check only that a token is present. See [privacy-and-security.md](privacy-and-security.md) before deploying the API anywhere public.
 
 The generation pipeline is described in [ai-generation.md](ai-generation.md).
 
@@ -214,4 +214,4 @@ Later work (store polish, platform groundwork and the redesign) was not numbered
 
 ### Corrections to earlier versions of this document
 
-Earlier revisions said that the API performs OCR on image-only PDFs, that generation routes have authentication, rate limits and usage accounting on the server, and that no scheduler writes the SM-2 fields. None of these matches the current code. OCR is not implemented, the server has no authentication or usage accounting (the device has a `generation_usage_records` table and store, but nothing writes to them yet), extract and generate share a per-client in-memory rate limit, and `DriftStudyRepository` has applied SM-2 since phase 5.
+Earlier revisions said that the API performs OCR on image-only PDFs, that generation routes have authentication, rate limits and usage accounting on the server, and that no scheduler writes the SM-2 fields. None of these matches the current code. OCR is not implemented, the server has no authentication or usage accounting (the device has a `generation_usage_records` table and store, but nothing writes to them yet), extract and generate share a per-client in-memory rate limit, generate also caps source text, and `DriftStudyRepository` has applied SM-2 since phase 5.
