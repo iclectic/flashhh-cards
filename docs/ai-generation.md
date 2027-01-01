@@ -49,7 +49,7 @@ You choose how many cards you want (up to `MAX_GENERATED_CARDS`, 40 by default),
 
 | Generator | Where | When |
 | :-- | :-- | :-- |
-| OpenAI chat completions | API | `OPENAI_API_KEY` is set on the server. The model defaults to `gpt-4o-mini` (`OPENAI_MODEL` changes it), with temperature 0.2 and a JSON response format. The source text is cut to 12,000 characters |
+| OpenAI chat completions | API | `OPENAI_API_KEY` is set on the server. The model defaults to `gpt-4o-mini` (`OPENAI_MODEL` changes it), with temperature 0.2 and a JSON response format. The generate route keeps at most 40 sections and 12,000 characters of source text before either generator runs |
 | Server heuristic | API | The server has no key |
 | On-device heuristic | Device | The API can't be reached, or returns an error |
 
@@ -122,7 +122,7 @@ The full picture is in [privacy-and-security.md](privacy-and-security.md).
 ## Not built yet
 
 - OCR for scanned PDFs.
-- Authentication, rate limiting and cost caps on the generation routes.
+- Authentication on the generation routes. A per-client in-memory rate limit is in place, `desiredCount` is clamped to 1–40, and generate keeps at most 40 sections and 12,000 characters of source text.
 - Writing `generation_usage_records`. The table and store exist, but nothing records generations yet.
 - Showing the `sourceReference` of a draft on the saved card.
 - Using the response's `generator` field to tell model drafts from server-heuristic drafts on the review screen.

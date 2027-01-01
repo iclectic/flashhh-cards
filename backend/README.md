@@ -31,6 +31,8 @@ Optional:
 ```bash
 export PORT=8080
 export MAX_UPLOAD_BYTES=20971520
+export MAX_GENERATE_SECTIONS=40
+export MAX_GENERATE_CHARS=12000
 export OPENAI_API_KEY=sk-...
 npm start
 ```
