@@ -153,6 +153,9 @@ class SettingsPage extends ConsumerWidget {
       SyncRunOutcome.pushed =>
         result.errorMessage != null
             ? result.errorMessage!
+            : result.rejectedCount > 0
+            ? 'Synced ${result.pushedCount} change(s). '
+                  '${result.rejectedCount} not accepted and still queued.'
             : 'Synced ${result.pushedCount} change(s).',
     };
     ScaffoldMessenger.of(context)

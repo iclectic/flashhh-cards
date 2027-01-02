@@ -146,7 +146,7 @@ The generation pipeline is described in [ai-generation.md](ai-generation.md).
 
 Flashhh opens on a local guest account, seeded on first launch. Linking an email, or signing in with Google or Apple when configured, upgrades **that same row** in place, so no data moves and nothing is lost. `LocalAuthService` then mints a session on the device and stores it with `flutter_secure_storage`. There is no server-side account service yet. The Google and Apple buttons use the platform SDKs to obtain a name and email, and are hidden unless `GOOGLE_SIGN_IN_CLIENT_ID` or `APPLE_SIGN_IN_ENABLED` is set.
 
-Every deck, card and account write also enqueues a `sync_outbox_entries` row. When you press **Sync now** in Settings, `SyncWorker.runOnce` takes up to 100 pending rows and pushes them with `HttpSyncTransport`, then marks accepted rows as processed. Failures are recorded on the row and retried on the next run. It does nothing when there is no session or when `CLOUD_SYNC_ENABLED` is false. The transport implements `pull`, but the app does not call it yet.
+Every deck, card and account write also enqueues a `sync_outbox_entries` row. When you press **Sync now** in Settings, `SyncWorker.runOnce` takes up to 100 pending rows and pushes them with `HttpSyncTransport`, then marks accepted rows as processed. Rows the server does not accept stay queued. Failures are recorded on the row and retried on the next run. It does nothing when there is no session or when `CLOUD_SYNC_ENABLED` is false. The transport implements `pull`, but the app does not call it yet.
 
 ## Design system
 

@@ -131,6 +131,9 @@ final class MemorySyncTransport implements SyncTransport {
   final List<SyncOutboxEntry> pushed = [];
   List<SyncOutboxEntry> pullEntries = const [];
 
+  /// Entity ids the fake server refuses. Everything else is accepted.
+  Set<String> rejectedEntityIds = const {};
+
   @override
   Future<SyncPushResult> push({
     required String accessToken,
@@ -139,7 +142,10 @@ final class MemorySyncTransport implements SyncTransport {
   }) async {
     pushed.addAll(entries);
     return SyncPushResult(
-      acceptedIds: entries.map((entry) => entry.id).toList(),
+      acceptedIds: [
+        for (final entry in entries)
+          if (!rejectedEntityIds.contains(entry.entityId)) entry.id,
+      ],
       serverTime: DateTime.utc(2026, 12, 10, 12),
     );
   }

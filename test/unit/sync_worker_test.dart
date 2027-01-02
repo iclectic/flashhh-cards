@@ -89,6 +89,48 @@ void main() {
     expect(await outbox.pendingCount(), 0);
   });
 
+  test('keeps every entry queued when the server accepts none', () async {
+    final linked = await auth.linkEmail(
+      email: 'sync@flashhh.app',
+      displayName: 'Sync',
+    );
+    transport.rejectedEntityIds = {linked.account.id};
+
+    final result = await worker.runOnce();
+
+    expect(result.pushedCount, 0);
+    expect(result.rejectedCount, 1);
+    final pending = await outbox.listPending();
+    expect(pending.single.entityId, linked.account.id);
+    expect(pending.single.attemptCount, 1);
+    expect(pending.single.lastError, isNotNull);
+
+    transport.rejectedEntityIds = const {};
+    final retry = await worker.runOnce();
+    expect(retry.pushedCount, 1);
+    expect(retry.rejectedCount, 0);
+    expect(await outbox.pendingCount(), 0);
+  });
+
+  test('keeps only the refused entries when the server accepts some', () async {
+    await auth.linkEmail(email: 'sync@flashhh.app', displayName: 'Sync');
+    await outbox.enqueue(
+      entityType: SyncEntityType.deck,
+      entityId: 'deck-refused',
+      operation: SyncOperation.upsert,
+      payloadJson: '{"id":"deck-refused"}',
+    );
+    transport.rejectedEntityIds = {'deck-refused'};
+
+    final result = await worker.runOnce();
+
+    expect(result.pushedCount, 1);
+    expect(result.rejectedCount, 1);
+    final pending = await outbox.listPending();
+    expect(pending.single.entityId, 'deck-refused');
+    expect(pending.single.attemptCount, 1);
+  });
+
   test('respects cloud sync disabled flag', () async {
     final disabled = SyncWorker(
       outbox: outbox,
