@@ -11,11 +11,15 @@ final class SyncRunResult {
   const SyncRunResult({
     required this.outcome,
     this.pushedCount = 0,
+    this.rejectedCount = 0,
     this.errorMessage,
   });
 
   final SyncRunOutcome outcome;
   final int pushedCount;
+
+  /// Entries the server did not accept. They stay queued for the next run.
+  final int rejectedCount;
   final String? errorMessage;
 }
 
@@ -65,13 +69,27 @@ final class SyncWorker {
       );
       final accepted = result.acceptedIds.toSet();
       var pushed = 0;
+      var rejected = 0;
       for (final entry in pending) {
-        if (accepted.contains(entry.id) || accepted.isEmpty) {
+        if (accepted.contains(entry.id)) {
           await _outbox.markProcessed(entry.id);
           pushed += 1;
+        } else {
+          await _outbox.markAttempt(
+            id: entry.id,
+            lastError: 'The server did not accept this change.',
+          );
+          rejected += 1;
         }
       }
-      return SyncRunResult(outcome: SyncRunOutcome.pushed, pushedCount: pushed);
+      if (rejected > 0) {
+        _logger.warning('Sync push left $rejected change(s) unaccepted');
+      }
+      return SyncRunResult(
+        outcome: SyncRunOutcome.pushed,
+        pushedCount: pushed,
+        rejectedCount: rejected,
+      );
     } on AppException catch (error) {
       _logger.warning('Sync push failed: ${error.message}');
       for (final entry in pending) {
